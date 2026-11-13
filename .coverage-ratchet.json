@@ -2,7 +2,7 @@
   "baseline": 95.57730650715969,
   "current_minimum": 95.57730650715969,
   "target": 100.0,
-  "last_updated": "2026-11-13T05:53:49.670612",
+  "last_updated": "2026-11-13T15:51:36.997482+00:00",
   "history": [
     {
       "date": "2026-10-14T10:02:23.282140",
@@ -29,7 +29,7 @@
     95
   ],
   "next_milestone": 100,
-  "generated_at": "2026-11-13T05:53:49.670627",
+  "generated_at": "2026-11-13T15:51:36.997506+00:00",
   "coverage_data_path": "/Users/les/Projects/mcp-common/coverage.json",
-  "coverage_data_mtime": 1794578004.7367072
+  "coverage_data_mtime": 1794584810.4856262
 }
