@@ -256,8 +256,8 @@ async def test_fastmcp_middleware_sets_error_status(
         await middleware.on_message(context, _raise_value_error)  # ty: ignore[invalid-argument-type]
 
     assert tracer.span.status is not None
-    assert tracer.span.status.code == _StatusCode.ERROR  # ty: ignore[unresolved-attribute]
-    assert tracer.span.status.description == "boom"  # ty: ignore[unresolved-attribute]
+    assert tracer.span.status.code == _StatusCode.ERROR  # ty: ignore[missing-attribute]
+    assert tracer.span.status.description == "boom"  # ty: ignore[missing-attribute]
     assert tracer.span.exceptions
 
 

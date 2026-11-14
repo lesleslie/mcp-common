@@ -231,7 +231,7 @@ class TestWebSocketMetrics:
             {"collect": lambda self: iter(["metric-a", "metric-b", "metric-c"])},
         )()
         fake_module = ModuleType("prometheus_client")
-        fake_module.REGISTRY = registry  # ty: ignore[unresolved-attribute]
+        fake_module.REGISTRY = registry  # ty: ignore[missing-attribute]
         monkeypatch.setitem(sys.modules, "prometheus_client", fake_module)
 
         summary = get_metrics_summary("session-buddy")
@@ -243,7 +243,7 @@ class TestWebSocketMetrics:
             def collect(self) -> None:
                 raise RuntimeError("boom")
 
-        fake_module.REGISTRY = BrokenRegistry()  # ty: ignore[unresolved-attribute]
+        fake_module.REGISTRY = BrokenRegistry()  # ty: ignore[missing-attribute]
         summary = get_metrics_summary("session-buddy")
         assert summary["available"] is True
         assert summary["error"] == "boom"
@@ -272,10 +272,10 @@ class TestWebSocketMetrics:
                 return None
 
         fake_module = ModuleType("prometheus_client")
-        fake_module.Counter = _ReloadMetric  # ty: ignore[unresolved-attribute]
-        fake_module.Gauge = _ReloadMetric  # ty: ignore[unresolved-attribute]
-        fake_module.Histogram = _ReloadMetric  # ty: ignore[unresolved-attribute]
-        fake_module.start_http_server = lambda port: None  # ty: ignore[unresolved-attribute]
+        fake_module.Counter = _ReloadMetric  # ty: ignore[missing-attribute]
+        fake_module.Gauge = _ReloadMetric  # ty: ignore[missing-attribute]
+        fake_module.Histogram = _ReloadMetric  # ty: ignore[missing-attribute]
+        fake_module.start_http_server = lambda port: None  # ty: ignore[missing-attribute]
 
         monkeypatch.setitem(sys.modules, "prometheus_client", fake_module)
         reloaded = importlib.reload(metrics_module)
