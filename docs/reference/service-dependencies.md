@@ -197,11 +197,13 @@ with `uv sync --group <name>`:
 | Group | Purpose | Notable packages |
 |-------|---------|------------------|
 | **treesitter** | Tree-sitter parsing (used by session-buddy, mahavishnu, etc.) | `tree-sitter>=0.26.0`, `tree-sitter-python>=0.25.0`, `tree-sitter-go>=0.25.0` |
-| **llm** | OpenAI-compatible LLM provider | `openai>=3.24.0` |
 
 **Migration note**: prior versions exposed `[treesitter,llm]` extras. Those
 extras were removed in v0.25.0; downstream repos must now include the
 `tree-sitter` and `openai` deps directly in their own `dependency-groups`.
+The `llm` **group** went with the LLM subsystem itself (2026-11-14): the
+subsystem now ships from `oneiric.adapters.llm`, and `openai` was only
+ever in this repo for `mcp_common/llm/provider.py`.
 
 ### Optional Runtime Dependencies (transitive / not in pyproject)
 
@@ -250,7 +252,7 @@ mcp-common (0.34.0)
 
 **Note**: `httpx` is included transitively via `oneiric`; this package's own
 HTTP client is `httpx2`, which is declared directly. Optional PEP 735 groups
-(`treesitter`, `llm`) are not part of
+(`treesitter`) are not part of
 the runtime tree — install with `uv sync --group <name>`.
 
 ## Version Compatibility
@@ -299,7 +301,6 @@ dev = [
     "uv-bump>=0.6.0",
 ]
 treesitter = ["tree-sitter>=0.26.0", "tree-sitter-python>=0.25.0", "tree-sitter-go>=0.25.0"]
-llm = ["openai>=3.24.0"]
 ```
 
 **Why not `~=` (compatible release)**:

@@ -254,7 +254,6 @@ omit = [
     "*/conftest.py",
     # Optional-dep adapters: require network/credentials/runtime installs
     # that are not available in CI. See docs/audits/2026-09-05-coverage-ratchet-memo.md
-    "mcp_common/llm/*",
     "mcp_common/auth/audit.py",
     "mcp_common/fastmcp/*",
     "mcp_common/validation/*",
@@ -360,8 +359,7 @@ python_version = "3.14"
 # types degrade to ``Any`` and type-aware rules stop firing.
 #
 # ``ignore_missing_imports`` keeps an optional dependency that is absent
-# from the current venv (the ``llm`` group's openai is not part of ``dev``)
-# from turning into a spurious Mypy import error.
+# from the current venv from turning into a spurious Mypy import error.
 mypy_args = ["--follow-imports=skip", "--ignore-missing-imports"]
 
 [tool.complexipy]
@@ -373,11 +371,15 @@ exclude_patterns = [
 max_complexity = 15
 
 # PEP 735 dependency-groups (replaces [project.optional-dependencies]).
-# Install with: uv sync --group dev --group treesitter --group llm
+# Install with: uv sync --group dev --group treesitter
 #
 # Note: previous consumers depended on `mcp-common[treesitter,llm]` extras.
 # Those have been removed; downstream repos must now include the treesitter
 # and openai deps directly in their own dependency-groups.
+#
+# The ``llm`` group is gone with it: the only ``import openai`` in this repo
+# lived in ``mcp_common/llm/provider.py``, and that package now ships from
+# oneiric (``oneiric.adapters.llm``).
 [dependency-groups]
 dev = [
     "crackerjack>=0.85.0",
@@ -391,10 +393,4 @@ treesitter = [
     "tree-sitter>=0.26.0",
     "tree-sitter-python>=0.25.0",
     "tree-sitter-go>=0.25.0",
-]
-
-# LLM provider support (openai is the canonical provider; anthropic etc.
-# live in their respective downstream repos).
-llm = [
-    "openai>=3.24.0",
 ]

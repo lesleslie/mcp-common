@@ -198,6 +198,32 @@ hatch run all            # All checks
 
 Generated from `find mcp_common -maxdepth 2 -type d -o -name "*.py" | sort` on 2026-09-05:
 
+### The LLM subsystem moved to oneiric (2026-11-14)
+
+`mcp_common/llm/` is gone. The LLM subsystem — the provider transport
+(`OpenAICompatibleProvider`), the chaining layer (`FallbackChain`), the
+settings (`LLMSettings` / `ProviderConfig`), and the types — now ships from
+`oneiric.adapters.llm`. Plan:
+`oneiric/docs/plans/2026-10-11-move-llm-from-mcp-common-to-oneiric.md`.
+
+**Release ordering — this is a hard constraint, not a preference.** The
+*published* crackerjack wheel imports `mcp_common.llm`, so:
+
+1. oneiric publishes the version carrying the moved code;
+2. crackerjack publishes a version that imports `oneiric.adapters.llm`;
+3. session-buddy and mahavishnu publish;
+4. **only then** does mcp-common publish.
+
+Two consequences an operator will hit locally:
+
+- `crackerjack run` inside this repo cannot start until step 2 lands: the
+  CLI's own import chain reaches `crackerjack/adapters/ai/unified.py`,
+  which imports `mcp_common.llm`. The failure is
+  `ModuleNotFoundError: No module named 'mcp_common.llm'` at import
+  time, not a test failure.
+- This repo's `uv.lock` pins the crackerjack version. After crackerjack
+  publishes, refresh it: `uv lock --upgrade-package crackerjack`.
+
 Key subpackages (full listing cross-referenced below):
 
 - `mcp_common/auth/` — JWT auth (audit.py excluded from coverage)
@@ -211,7 +237,6 @@ Key subpackages (full listing cross-referenced below):
 - `mcp_common/fastmcp/` — FastMCP runtime (excluded from coverage)
 - `mcp_common/health/` — Health check models + per-feed aggregator
 - `mcp_common/interfaces/` — Adapter interface protocols
-- `mcp_common/llm/` — LLM adapters (httpx2-based; excluded from coverage)
 - `mcp_common/parsing/tree_sitter/` — Tree-sitter parsers
 - `mcp_common/profiles/` — Tool profile gating (minimal / standard / full)
 - `mcp_common/schemas/` — Shared Pydantic schemas
@@ -501,7 +526,7 @@ Current components as of the current release:
 - **Validation**: `ValidationMixin` for Pydantic models
 - **WebSocket**: Real-time server + client + TLS
 - **Profiles**: minimal / standard / full tool profiles
-- **Optional-dep adapters**: LLM, auth-audit, FastMCP, mermaid validator, tree-sitter
+- **Optional-dep adapters**: auth-audit, FastMCP, mermaid validator, tree-sitter
 
 See CHANGELOG.md for the full version history.
 

@@ -51,6 +51,42 @@ value.
 Nothing above rewrites the 2026-09-05 history — that analysis stands as
 written. This section records what changed afterwards and why.
 
+## Amendment — 2026-11-14: LLM subsystem moved to oneiric
+
+The LLM subsystem was moved out of mcp-common into
+`oneiric.adapters.llm`: `_security.py`, `config.py`, `exceptions.py`,
+`fallback.py`, `provider.py`, `types.py`, and the package `__init__.py`.
+It has three live production consumers (mahavishnu's cloud worker,
+session-buddy's LLM manager, crackerjack's code-fixer adapter), so this was
+a relocation, not the deletion the prompting stack got.
+Plan: `oneiric/docs/plans/2026-10-11-move-llm-from-mcp-common-to-oneiric.md`.
+
+Consequences for the ratchet:
+
+- **The omit list loses one entry.** `mcp_common/llm/*` was excluded from
+  measurement as an optional-dep module. The package no longer exists, so
+  the entry is gone.
+- **The measured floor did not move at all.** Re-measured after the
+  deletion: **95.649594621317%** — byte-identical to the value already in
+  `pyproject.toml --cov-fail-under` and `.coverage-ratchet.json`. The
+  reason is structural: the package was *excluded from the denominator*,
+  so removing it removed neither covered nor uncovered lines. No
+  re-baseline is needed, and this memo's decision rule (update both sites
+  together) does not fire.
+- **The `llm` dependency-group is gone** with the package. `openai` was
+  the group's only member and `mcp_common/llm/provider.py` was the repo's
+  only `import openai`. `uv lock` now resolves neither `openai` nor its
+  `jiter` dependency. The consumers that still need the SDK declare it in
+  their own dependency-groups, as the group note already instructed.
+- **The "Absent from coverage.xml" list above is now partly moot.** It
+  still names `mcp_common/llm/*` and `mcp_common/backends/pyobjc.py`;
+  both were removed by the two 2026-11-14 amendments. The 2026-09-05
+  analysis stands as written; this note records what it no longer
+  describes.
+
+Nothing above rewrites the 2026-09-05 history — that analysis stands as
+written. This section records what changed afterwards and why.
+
 ## Why the 98.53% floor was unachievable
 
 - **Measured coverage (after omit block + Task 1)**: 98.85% line,
@@ -93,7 +129,6 @@ The following modules are excluded from coverage measurement via
 
 | Path | Reason |
 |------|--------|
-| `mcp_common/llm/*` | Requires `httpx2` (optional dep) |
 | `mcp_common/auth/audit.py` | Requires JWT runtime install |
 | `mcp_common/fastmcp/*` | Requires FastMCP runtime |
 | `mcp_common/validation/*` | Requires validator dependencies |
