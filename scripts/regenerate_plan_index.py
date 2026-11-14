@@ -15,13 +15,12 @@ Usage:
 Default --out: docs/plans/PLAN_INDEX.md. Pass --dry-run to print the
 generated markdown to stdout and skip writing.
 
-Default stores scanned (POSIX, relative to repo root):
-    docs/adr/
-    docs/plans/                    (excluding drafts/ subdirectory)
-    docs/specs/
-    docs/plans/
-    .claude/decisions/
-    docs/followups/
+Default stores scanned (POSIX, relative to repo root): the entries of
+``DEFAULT_STORES`` below, which is the single source of truth for the
+store list. This module deliberately does not restate the list -- a
+second copy is what let a directory rename collide two distinct stores
+onto one path and go unnoticed. The ``docs/plans/`` store excludes its
+``drafts/`` subdirectory.
 
 Always excluded:
     docs/plans/PLAN_INDEX.md (this script's own output — self-skip)
@@ -72,7 +71,6 @@ DEFAULT_STORES: tuple[str, ...] = (
     "docs/adr/",
     "docs/plans/",
     "docs/specs/",
-    "docs/plans/",
     ".claude/decisions/",
     "docs/followups/",
 )
