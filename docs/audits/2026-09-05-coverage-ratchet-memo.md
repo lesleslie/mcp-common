@@ -7,6 +7,40 @@ on 2026-09-05 after a structural analysis showed the previous floor was
 unachievable without mocking every optional dependency or removing
 optional-dep adapter modules entirely.
 
+## Amendment — 2026-11-14: prompting stack removed, floor raised
+
+The prompting subsystem was deleted from mcp-common: `mcp_common/prompting/`,
+`mcp_common/backends/` (PyObjC + prompt-toolkit), `mcp_common/apple_script/`,
+and the `HailuoAdapter` in `mcp_common/llm/hailuo.py`. All four had **zero
+production consumers** across the 29 local repos that depend on mcp-common.
+Plan: `oneiric/docs/plans/2026-10-11-move-llm-from-mcp-common-to-oneiric.md`.
+
+Consequences for the ratchet:
+
+- **The omit list loses one entry.** `mcp_common/backends/pyobjc.py` was
+  excluded as macOS-only (requires AppKit); the file no longer exists, so the
+  omit entry is gone. Every other entry in the table below is unchanged.
+- **The measured floor rises.** Removing three measured modules — including
+  the two sub-95% ones named in the "Path to 95%" section below
+  (`mcp_common/apple_script/bridge.py` at 52.63% and `exceptions.py` at
+  50.00%) — lifts the total. Measured line coverage went from
+  **95.577%** to **95.669%**.
+- **The "Path to 95%" section below is now partly moot.** Its three named
+  sub-95% modules were `apple_script/bridge.py`, `apple_script/exceptions.py`,
+  and `testing/baseline_surface.py`. The first two are deleted; only
+  `testing/baseline_surface.py` remains as outstanding polish.
+- **The `[macos-prompts]` and `[terminal-prompts]` dependency-groups are
+  gone**, along with the `pyobjc-core`, `pyobjc-framework-cocoa`, and
+  direct `prompt-toolkit` resolutions in `uv.lock`. `prompt-toolkit` still
+  appears in the lock only as a transitive dependency of IPython.
+
+Per this memo's decision rule, `.coverage-ratchet.json` and
+`pyproject.toml --cov-fail-under` are updated together to the re-measured
+value.
+
+Nothing above rewrites the 2026-09-05 history — that analysis stands as
+written. This section records what changed afterwards and why.
+
 ## Why the 98.53% floor was unachievable
 
 - **Measured coverage (after omit block + Task 1)**: 98.85% line,
@@ -61,7 +95,6 @@ The following modules are excluded from coverage measurement via
 | `mcp_common/baseline_tools.py` | Baseline MCP tool surface |
 | `mcp_common/contracts.py` | Schema contracts |
 | `mcp_common/bootstrap.py` | Bootstrap sequence |
-| `mcp_common/backends/pyobjc.py` | macOS-only (requires AppKit) |
 | `mcp_common/parsing/tree_sitter/*` | Requires tree-sitter grammars |
 | `mcp_common/schemas/*` | Schema definitions |
 

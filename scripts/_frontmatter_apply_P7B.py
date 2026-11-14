@@ -49,7 +49,6 @@ ASSIGNMENTS: dict[str, tuple[str, str, str]] = {
     "docs/README.md": ("active", "canonical", "lifecycle"),
     "docs/SECURITY_IMPLEMENTATION.md": ("active", "canonical", "auth"),
     "docs/SERVER_INTEGRATION.md": ("active", "canonical", "mcp-design"),
-    "docs/iterm2-applescript-protocol.md": ("active", "canonical", "mcp-design"),
     # docs/guides/ — user-facing guides, canonical.
     "docs/guides/server-development.md": ("active", "canonical", "mcp-design"),
     "docs/guides/usage-profiles.md": ("active", "canonical", "lifecycle"),

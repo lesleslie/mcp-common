@@ -198,8 +198,6 @@ with `uv sync --group <name>`:
 |-------|---------|------------------|
 | **treesitter** | Tree-sitter parsing (used by session-buddy, mahavishnu, etc.) | `tree-sitter>=0.26.0`, `tree-sitter-python>=0.25.0`, `tree-sitter-go>=0.25.0` |
 | **llm** | OpenAI-compatible LLM provider | `openai>=3.24.0` |
-| **macos-prompts** | macOS native prompts via pyobjc | `pyobjc-core>=12.2.2`, `pyobjc-framework-Cocoa>=10.0` |
-| **terminal-prompts** | Terminal prompting backends | `prompt-toolkit>=3.0.53` |
 
 **Migration note**: prior versions exposed `[treesitter,llm]` extras. Those
 extras were removed in v0.25.0; downstream repos must now include the
@@ -252,7 +250,7 @@ mcp-common (0.34.0)
 
 **Note**: `httpx` is included transitively via `oneiric`; this package's own
 HTTP client is `httpx2`, which is declared directly. Optional PEP 735 groups
-(`treesitter`, `llm`, `macos-prompts`, `terminal-prompts`) are not part of
+(`treesitter`, `llm`) are not part of
 the runtime tree — install with `uv sync --group <name>`.
 
 ## Version Compatibility
@@ -302,8 +300,6 @@ dev = [
 ]
 treesitter = ["tree-sitter>=0.26.0", "tree-sitter-python>=0.25.0", "tree-sitter-go>=0.25.0"]
 llm = ["openai>=3.24.0"]
-macos-prompts = ["pyobjc-core>=12.2.2", "pyobjc-framework-Cocoa>=10.0"]
-terminal-prompts = ["prompt-toolkit>=3.0.53"]
 ```
 
 **Why not `~=` (compatible release)**:

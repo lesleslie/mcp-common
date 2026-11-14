@@ -1,8 +1,8 @@
 {
-  "baseline": 95.57730650715969,
-  "current_minimum": 95.57730650715969,
+  "baseline": 95.66936919122008,
+  "current_minimum": 95.66936919122008,
   "target": 100.0,
-  "last_updated": "2026-11-13T15:51:36.997482+00:00",
+  "last_updated": "2026-11-14T00:44:48.057348",
   "history": [
     {
       "date": "2026-10-14T10:02:23.282140",
@@ -22,6 +22,13 @@
         90,
         95
       ]
+    },
+    {
+      "date": "2026-11-14T00:44:48.057372",
+      "coverage": 95.66936919122008,
+      "commit": "current",
+      "milestone": [],
+      "milestones_hit": []
     }
   ],
   "milestones_achieved": [
@@ -29,7 +36,7 @@
     95
   ],
   "next_milestone": 100,
-  "generated_at": "2026-11-13T15:51:36.997506+00:00",
-  "coverage_data_path": "/Users/les/Projects/mcp-common/coverage.json",
-  "coverage_data_mtime": 1794584810.4856262
+  "generated_at": "2026-11-14T00:44:48.057388",
+  "coverage_data_path": "/Users/les/.local/state/mahavishnu/worktrees/mcp-common/delete-prompting/coverage.json",
+  "coverage_data_mtime": 1794645153.2538295
 }

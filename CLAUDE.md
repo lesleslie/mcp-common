@@ -200,9 +200,7 @@ Generated from `find mcp_common -maxdepth 2 -type d -o -name "*.py" | sort` on 2
 
 Key subpackages (full listing cross-referenced below):
 
-- `mcp_common/apple_script/` — AppleScript bridge + exceptions (macOS)
 - `mcp_common/auth/` — JWT auth (audit.py excluded from coverage)
-- `mcp_common/backends/` — pyobjc + toolkit backends (macOS)
 - `mcp_common/baseline_tools.py` — Baseline MCP tool surface (excluded from coverage)
 - `mcp_common/bootstrap.py` — Server bootstrap helpers
 - `mcp_common/cli/` — CLI factory + lifecycle handlers (incl. `register_lifecycle_handlers`)
@@ -216,7 +214,6 @@ Key subpackages (full listing cross-referenced below):
 - `mcp_common/llm/` — LLM adapters (httpx2-based; excluded from coverage)
 - `mcp_common/parsing/tree_sitter/` — Tree-sitter parsers
 - `mcp_common/profiles/` — Tool profile gating (minimal / standard / full)
-- `mcp_common/prompting/` — Prompt adapters + factory + models
 - `mcp_common/schemas/` — Shared Pydantic schemas
 - `mcp_common/security/` — API key validation + sanitization
 - `mcp_common/server/` — Server base + runtime + telemetry + availability
@@ -504,7 +501,7 @@ Current components as of the current release:
 - **Validation**: `ValidationMixin` for Pydantic models
 - **WebSocket**: Real-time server + client + TLS
 - **Profiles**: minimal / standard / full tool profiles
-- **Optional-dep adapters**: LLM, auth-audit, FastMCP, mermaid validator, tree-sitter, pyobjc (macOS)
+- **Optional-dep adapters**: LLM, auth-audit, FastMCP, mermaid validator, tree-sitter
 
 See CHANGELOG.md for the full version history.
 
