@@ -1,8 +1,8 @@
 {
-  "baseline": 95.66936919122008,
-  "current_minimum": 95.66936919122008,
+  "baseline": 95.649594621317,
+  "current_minimum": 95.649594621317,
   "target": 100.0,
-  "last_updated": "2026-11-14T00:44:48.057348",
+  "last_updated": "2026-11-14T09:24:10.574390+00:00",
   "history": [
     {
       "date": "2026-10-14T10:02:23.282140",
@@ -26,6 +26,13 @@
     {
       "date": "2026-11-14T00:44:48.057372",
       "coverage": 95.66936919122008,
+      "commit": "current",
+      "milestone": [],
+      "milestones_hit": []
+    },
+    {
+      "date": "2026-11-14T09:24:10.574390+00:00",
+      "coverage": 95.649594621317,
       "commit": "current",
       "milestone": [],
       "milestones_hit": []

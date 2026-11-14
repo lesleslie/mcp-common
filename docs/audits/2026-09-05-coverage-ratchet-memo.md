@@ -7,7 +7,7 @@ on 2026-09-05 after a structural analysis showed the previous floor was
 unachievable without mocking every optional dependency or removing
 optional-dep adapter modules entirely.
 
-## Amendment — 2026-11-14: prompting stack removed, floor raised
+## Amendment — 2026-11-14: prompting stack removed, floor re-baselined
 
 The prompting subsystem was deleted from mcp-common: `mcp_common/prompting/`,
 `mcp_common/backends/` (PyObjC + prompt-toolkit), `mcp_common/apple_script/`,
@@ -20,11 +20,21 @@ Consequences for the ratchet:
 - **The omit list loses one entry.** `mcp_common/backends/pyobjc.py` was
   excluded as macOS-only (requires AppKit); the file no longer exists, so the
   omit entry is gone. Every other entry in the table below is unchanged.
-- **The measured floor rises.** Removing three measured modules — including
-  the two sub-95% ones named in the "Path to 95%" section below
-  (`mcp_common/apple_script/bridge.py` at 52.63% and `exceptions.py` at
-  50.00%) — lifts the total. Measured line coverage went from
-  **95.577%** to **95.669%**.
+- **The measured floor moved twice, in opposite directions.** Removing three
+  measured modules — including the two sub-95% ones named in the "Path to 95%"
+  section below (`mcp_common/apple_script/bridge.py` at 52.63% and
+  `exceptions.py` at 50.00%) — *raises* the ratio, because the lowest-covered
+  files leave the denominator. That took the floor from **95.577%** to
+  **95.669%**. Removing `mcp_common/llm/hailuo.py` then *lowers* it again:
+  that module was well covered and its tests went with it, so the denominator
+  shrank by a well-covered file. The final re-measured value is **95.650%** —
+  a 0.020pp move, far inside the ratchet's 2.0pp tolerance margin.
+- **This is a structural re-baseline, not a regression.** Nothing became less
+  tested; the measured surface changed shape. The ratchet service declines to
+  lower a floor on its own (`update_coverage` reports `maintained` for a drop
+  inside the tolerance band), but a floor left above the measurement fails
+  every subsequent run, so both sites are re-baselined together here per this
+  memo's decision rule.
 - **The "Path to 95%" section below is now partly moot.** Its three named
   sub-95% modules were `apple_script/bridge.py`, `apple_script/exceptions.py`,
   and `testing/baseline_surface.py`. The first two are deleted; only

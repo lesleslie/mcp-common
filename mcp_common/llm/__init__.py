@@ -20,7 +20,6 @@ from .exceptions import (
     UnsupportedModalityError,
 )
 from .fallback import CircuitBreaker, FallbackChain
-from .hailuo import HailuoAdapter
 from .provider import OpenAICompatibleProvider
 from .types import TaskType
 
@@ -28,7 +27,6 @@ __all__ = [
     "AllProvidersExhaustedError",
     "CircuitBreaker",
     "FallbackChain",
-    "HailuoAdapter",
     "LLMError",
     "LLMSettings",
     "OpenAICompatibleProvider",

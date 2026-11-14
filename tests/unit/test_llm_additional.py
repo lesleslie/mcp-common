@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import asyncio
 import sys
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -94,74 +92,3 @@ class TestOpenAICompatibleProviderNoAuth:
             max_retries=0,
             timeout=30,
         )
-
-
-class TestHailuoAdapterAdditionalBranches:
-    def test_constructor_raises_when_httpx_missing(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from mcp_common.llm import hailuo
-
-        monkeypatch.setattr(hailuo, "httpx", None)
-
-        with pytest.raises(ImportError, match="httpx package required"):
-            hailuo.HailuoAdapter(api_key="test-key")
-
-    @pytest.mark.asyncio
-    async def test_generate_wraps_submit_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from mcp_common.llm import hailuo
-        from mcp_common.llm.exceptions import LLMError
-
-        submit_error = RuntimeError("submit boom")
-        mock_client = AsyncMock()
-        mock_client.post = AsyncMock(side_effect=submit_error)
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=False)
-
-        adapter = hailuo.HailuoAdapter(api_key="test-key", poll_interval=0.01)
-
-        with patch.object(hailuo.httpx, "AsyncClient", return_value=mock_client):
-            with pytest.raises(LLMError, match="Hailuo submit failed"):
-                await adapter.generate(prompt="a rocket launch")
-
-    @pytest.mark.asyncio
-    async def test_generate_wraps_poll_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from mcp_common.llm import hailuo
-        from mcp_common.llm.exceptions import LLMError
-
-        submit_resp = SimpleNamespace(
-            json=lambda: {"task_id": "task-1", "base_resp": {"status_code": 0}},
-            raise_for_status=lambda: None,
-        )
-        poll_error = RuntimeError("poll boom")
-
-        mock_client = AsyncMock()
-        mock_client.post = AsyncMock(return_value=submit_resp)
-        mock_client.get = AsyncMock(side_effect=poll_error)
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=False)
-
-        adapter = hailuo.HailuoAdapter(api_key="test-key", poll_interval=0.01)
-
-        with patch.object(hailuo.httpx, "AsyncClient", return_value=mock_client):
-            with pytest.raises(LLMError, match="Hailuo poll failed"):
-                await adapter.generate(prompt="a rocket launch")
-
-    @pytest.mark.asyncio
-    async def test_generate_propagates_cancelled_error(self) -> None:
-        from mcp_common.llm import hailuo
-
-        submit_resp = SimpleNamespace(
-            json=lambda: {"task_id": "task-1", "base_resp": {"status_code": 0}},
-            raise_for_status=lambda: None,
-        )
-
-        mock_client = AsyncMock()
-        mock_client.post = AsyncMock(return_value=submit_resp)
-        mock_client.get = AsyncMock(side_effect=asyncio.CancelledError())
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=False)
-
-        adapter = hailuo.HailuoAdapter(api_key="test-key", poll_interval=0.01)
-
-        with patch.object(hailuo.httpx, "AsyncClient", return_value=mock_client):
-            with pytest.raises(asyncio.CancelledError):
-                await adapter.generate(prompt="a rocket launch")

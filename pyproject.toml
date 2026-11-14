@@ -212,7 +212,7 @@ addopts = [
     "-ra",
     "--tb=short",
     "--cov-branch",
-    "--cov-fail-under=95.66936919122008",
+    "--cov-fail-under=95.649594621317",
 ]
 testpaths = ["tests"]
 pythonpath = ["."]
