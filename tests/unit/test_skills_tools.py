@@ -214,7 +214,7 @@ def test_list_skills_returns_unsigned_metadata_with_content_hash() -> None:
         tool_name_prefix="crackerjack_",
     )
     register(app)
-    result = asyncio.run(app.tools["crackerjack_list_skills"]())  # type: ignore[arg-type]
+    result = asyncio.run(app.tools["crackerjack_list_skills"]())
     assert len(result) == 2
     for entry in result:
         assert "content_hash" in entry
@@ -243,7 +243,7 @@ def test_get_skill_returns_signed_metadata_plus_body() -> None:
         tool_name_prefix="crackerjack_",
     )
     register(app)
-    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))  # type: ignore[arg-type]
+    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))
     assert r["success"] is True
     assert r["body"] == bodies["run-quality-checks"].strip()
     assert r["metadata"]["signature"] == "deadbeef" * 8
@@ -266,7 +266,7 @@ def test_get_skill_rejects_path_traversal_with_b4_envelope() -> None:
         tool_name_prefix="crackerjack_",
     )
     register(app)
-    r = asyncio.run(app.tools["crackerjack_get_skill"](name="../../etc/passwd"))  # type: ignore[arg-type]
+    r = asyncio.run(app.tools["crackerjack_get_skill"](name="../../etc/passwd"))
     assert r["success"] is False
     assert "allowlist" in r["error"]
 
@@ -281,7 +281,7 @@ def test_get_skill_rejects_dotdot_substring() -> None:
         tool_name_prefix="crackerjack_",
     )
     register(app)
-    r = asyncio.run(app.tools["crackerjack_get_skill"](name="foo..bar"))  # type: ignore[arg-type]
+    r = asyncio.run(app.tools["crackerjack_get_skill"](name="foo..bar"))
     assert r["success"] is False
     assert "allowlist" in r["error"]
 
@@ -296,7 +296,7 @@ def test_get_skill_returns_not_found_envelope() -> None:
         tool_name_prefix="crackerjack_",
     )
     register(app)
-    r = asyncio.run(app.tools["crackerjack_get_skill"](name="nope"))  # type: ignore[arg-type]
+    r = asyncio.run(app.tools["crackerjack_get_skill"](name="nope"))
     assert r["success"] is False
     assert "not found" in r["error"]
 
@@ -316,7 +316,7 @@ def test_get_skill_returns_missing_body_envelope() -> None:
         tool_name_prefix="crackerjack_",
     )
     register(app)
-    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))  # type: ignore[arg-type]
+    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))
     assert r["success"] is False
     assert "missing" in r["error"]
 
@@ -337,7 +337,7 @@ def test_get_skill_returns_signing_failed_envelope_when_signer_raises() -> None:
         tool_name_prefix="crackerjack_",
     )
     register(app)
-    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))  # type: ignore[arg-type]
+    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))
     assert r["success"] is False
     assert "signing failed" in r["error"]
     assert "signer not initialized" in r["error"]
@@ -354,11 +354,11 @@ def test_get_skill_rejects_wrong_sign_return_type() -> None:
         server_key="crackerjack",
         catalog=_sample_catalog(),
         body_loader=bodies.__getitem__,
-        sign=bad_return,  # type: ignore[arg-type]
+        sign=bad_return,
         tool_name_prefix="crackerjack_",
     )
     register(app)
-    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))  # type: ignore[arg-type]
+    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))
     assert r["success"] is False
     assert "SkillCanonicalSchema" in r["error"]
 
@@ -383,9 +383,9 @@ def test_on_call_is_invoked_on_every_call() -> None:
         tool_name_prefix="crackerjack_",
     )
     register(app)
-    asyncio.run(app.tools["crackerjack_list_skills"]())  # type: ignore[arg-type]
-    asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))  # type: ignore[arg-type]
-    asyncio.run(app.tools["crackerjack_get_skill"](name="nope"))  # type: ignore[arg-type]
+    asyncio.run(app.tools["crackerjack_list_skills"]())
+    asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))
+    asyncio.run(app.tools["crackerjack_get_skill"](name="nope"))
     # 1 for list + 1 for each get_skill, even when the latter errors
     # (the B-7 contract is per-call, not per-success).
     assert len(calls) == 3
@@ -405,7 +405,7 @@ def test_on_call_none_omits_cycle_bump() -> None:
     )
     register(app)
     # No exception means None was accepted.
-    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))  # type: ignore[arg-type]
+    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))
     assert r["success"] is True
 
 
@@ -433,7 +433,7 @@ def test_content_hash_matches_stripped_body() -> None:
         tool_name_prefix="crackerjack_",
     )
     register(app)
-    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))  # type: ignore[arg-type]
+    r = asyncio.run(app.tools["crackerjack_get_skill"](name="run-quality-checks"))
     expected = hashlib.sha256(b"---\nname: x\n---\n# body").hexdigest()
     assert r["metadata"]["content_hash"] == expected
 

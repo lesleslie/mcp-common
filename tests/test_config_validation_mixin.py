@@ -374,7 +374,7 @@ class TestValidationMixinFallback:
         settings = SampleSettings()
 
         with pytest.raises(ValueError, match="port must be between 1 and 65535"):
-            settings.validate_url_parts(host="example.com", port="bad")  # type: ignore[arg-type]
+            settings.validate_url_parts(host="example.com", port="bad")
 
     def test_url_parts_missing_host_valueerror(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(mixin_module, "EXCEPTIONS_AVAILABLE", False)

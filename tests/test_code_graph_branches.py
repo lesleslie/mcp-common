@@ -112,7 +112,7 @@ class TestFileReadingAndParsing:
         (tmp_path / "module.py").write_text("def main(): pass")
         analyzer = CodeGraphAnalyzer(tmp_path)
         analyze = AsyncMock()
-        analyzer._analyze_python_file = analyze  # type: ignore[method-assign]
+        analyzer._analyze_python_file = analyze
         stats = {"files_indexed": 0, "functions_indexed": 0, "classes_indexed": 0, "calls_indexed": 0, "imports_indexed": 0, "duration_ms": 0}
 
         await analyzer._process_language(tmp_path, "python", False, stats)
@@ -127,7 +127,7 @@ class TestFileReadingAndParsing:
         (tmp_path / "module.js").write_text("export const value = 1;")
         analyzer = CodeGraphAnalyzer(tmp_path)
         analyze = AsyncMock()
-        analyzer._analyze_python_file = analyze  # type: ignore[method-assign]
+        analyzer._analyze_python_file = analyze
         stats = {"files_indexed": 0, "functions_indexed": 0, "classes_indexed": 0, "calls_indexed": 0, "imports_indexed": 0, "duration_ms": 0}
 
         await analyzer._process_language(tmp_path, "javascript", False, stats)
@@ -140,9 +140,9 @@ class TestFileReadingAndParsing:
         file_path = tmp_path / "module.py"
         file_path.write_text("def main(): pass")
         analyzer = _make_analyzer()
-        analyzer._read_file_content = AsyncMock(return_value=None)  # type: ignore[method-assign]
+        analyzer._read_file_content = AsyncMock(return_value=None)
         parse_ast = AsyncMock()
-        analyzer._parse_ast = parse_ast  # type: ignore[method-assign]
+        analyzer._parse_ast = parse_ast
 
         await analyzer._analyze_python_file(file_path)
 
@@ -154,8 +154,8 @@ class TestFileReadingAndParsing:
         file_path = tmp_path / "module.py"
         file_path.write_text("def main(): pass")
         analyzer = _make_analyzer()
-        analyzer._read_file_content = AsyncMock(return_value="def main(): pass")  # type: ignore[method-assign]
-        analyzer._parse_ast = AsyncMock(return_value=None)  # type: ignore[method-assign]
+        analyzer._read_file_content = AsyncMock(return_value="def main(): pass")
+        analyzer._parse_ast = AsyncMock(return_value=None)
 
         await analyzer._analyze_python_file(file_path)
 
@@ -291,9 +291,9 @@ def top_level():
             language="python",
         )
 
-        analyzer._extract_import = MagicMock(return_value=None)  # type: ignore[method-assign]
-        analyzer._extract_class = MagicMock(return_value=None)  # type: ignore[method-assign]
-        analyzer._extract_function = MagicMock(return_value=None)  # type: ignore[method-assign]
+        analyzer._extract_import = MagicMock(return_value=None)
+        analyzer._extract_class = MagicMock(return_value=None)
+        analyzer._extract_function = MagicMock(return_value=None)
 
         analyzer._extract_and_add_imports(tree, file_node, "pkg/main.py")
         analyzer._extract_and_add_definitions(tree, file_node, "pkg/main.py")

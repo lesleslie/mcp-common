@@ -34,7 +34,7 @@ else:
     # patches ``sys.modules["prometheus_client"]`` is observed.
 
     try:
-        from prometheus_client import (  # type: ignore[import-not-found]
+        from prometheus_client import (
             Counter,
             Gauge,
             Histogram,
@@ -342,7 +342,7 @@ def get_metrics_summary(server_name: str) -> dict[str, Any]:
     # binding would freeze the reference to whatever ``prometheus_client``
     # was at import time and ignore later patches.
     try:
-        from prometheus_client import (  # type: ignore[import-not-found]
+        from prometheus_client import (
             REGISTRY as _runtime_registry,
         )
 

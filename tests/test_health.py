@@ -576,11 +576,11 @@ class TestHealthChecker:
             def __init__(self) -> None:
                 self.created = True
 
-        fake_http_module.HttpFetchAction = FakeHttpFetchAction  # type: ignore[attr-defined]
+        fake_http_module.HttpFetchAction = FakeHttpFetchAction
         fake_actions_module = ModuleType("oneiric.actions")
-        fake_actions_module.http = fake_http_module  # type: ignore[attr-defined]
+        fake_actions_module.http = fake_http_module
         fake_oneiric_module = ModuleType("oneiric")
-        fake_oneiric_module.actions = fake_actions_module  # type: ignore[attr-defined]
+        fake_oneiric_module.actions = fake_actions_module
 
         original_modules = {
             name: sys.modules.get(name)

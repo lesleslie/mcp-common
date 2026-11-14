@@ -31,9 +31,9 @@ else:
 
         _OTEL_AVAILABLE = True
     except ImportError:  # pragma: no cover - optional dependency
-        trace = None  # type: ignore[assignment]
-        Status = None  # type: ignore[assignment]
-        StatusCode = None  # type: ignore[assignment]
+        trace = None
+        Status = None
+        StatusCode = None
         _OTEL_AVAILABLE = False
 
 logger = logging.getLogger(__name__)

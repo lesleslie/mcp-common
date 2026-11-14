@@ -131,22 +131,22 @@ class TestFromString:
 
 class TestFromEnv:
     def test_reads_env_var(self, monkeypatch: object) -> None:
-        monkeypatch.setenv("TEST_TOOL_PROFILE", "standard")  # type: ignore[union-attr]
+        monkeypatch.setenv("TEST_TOOL_PROFILE", "standard")
         assert ToolProfile.from_env("TEST_TOOL_PROFILE") == ToolProfile.STANDARD
 
     def test_missing_env_var_returns_default(self, monkeypatch: object) -> None:
-        monkeypatch.delenv("MISSING_TOOL_PROFILE", raising=False)  # type: ignore[union-attr]
+        monkeypatch.delenv("MISSING_TOOL_PROFILE", raising=False)
         assert ToolProfile.from_env("MISSING_TOOL_PROFILE") == ToolProfile.FULL
 
     def test_env_var_custom_default(self, monkeypatch: object) -> None:
-        monkeypatch.delenv("NOPE_TOOL_PROFILE", raising=False)  # type: ignore[union-attr]
+        monkeypatch.delenv("NOPE_TOOL_PROFILE", raising=False)
         assert (
             ToolProfile.from_env("NOPE_TOOL_PROFILE", default=ToolProfile.MINIMAL)
             == ToolProfile.MINIMAL
         )
 
     def test_env_var_with_invalid_value_returns_default(self, monkeypatch: object) -> None:
-        monkeypatch.setenv("BAD_TOOL_PROFILE", "nope")  # type: ignore[union-attr]
+        monkeypatch.setenv("BAD_TOOL_PROFILE", "nope")
         assert ToolProfile.from_env("BAD_TOOL_PROFILE") == ToolProfile.FULL
 
 

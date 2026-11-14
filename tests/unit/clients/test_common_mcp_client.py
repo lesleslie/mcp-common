@@ -507,8 +507,8 @@ async def test_aclose_tolerates_cross_task_runtime_error() -> None:
     fake_transport = MagicMock(name="transport-context")
     fake_transport.__aexit__ = fake_transport_close
 
-    client._session = fake_session  # type: ignore[assignment]
-    client._transport_context = fake_transport  # type: ignore[assignment]
+    client._session = fake_session
+    client._transport_context = fake_transport
 
     # Must not raise.
     await client.aclose()
@@ -534,7 +534,7 @@ async def test_aclose_propagates_other_runtime_errors() -> None:
     fake_transport.__aexit__ = AsyncMock(
         side_effect=RuntimeError("genuinely unexpected boom")
     )
-    client._transport_context = fake_transport  # type: ignore[assignment]
+    client._transport_context = fake_transport
 
     with pytest.raises(RuntimeError, match="genuinely unexpected boom"):
         await client.aclose()
@@ -573,8 +573,8 @@ async def test_aclose_tolerates_cross_task_base_exception_group() -> None:
     fake_transport = MagicMock(name="transport-context")
     fake_transport.__aexit__ = fake_transport_close
 
-    client._session = fake_session  # type: ignore[assignment]
-    client._transport_context = fake_transport  # type: ignore[assignment]
+    client._session = fake_session
+    client._transport_context = fake_transport
 
     # Must not raise — the BaseExceptionGroup-wrapped cross-task error
     # is recognized by ``_is_cross_task_teardown`` and swallowed.
@@ -607,7 +607,7 @@ async def test_aclose_tolerates_nested_cross_task_base_exception_group() -> None
     fake_transport = MagicMock(name="transport-context")
     fake_transport.__aexit__ = AsyncMock(side_effect=outer_group)
 
-    client._transport_context = fake_transport  # type: ignore[assignment]
+    client._transport_context = fake_transport
 
     # Must not raise.
     await client.aclose()
@@ -635,7 +635,7 @@ async def test_aclose_propagates_unrelated_base_exception_group() -> None:
     fake_transport = MagicMock(name="transport-context")
     fake_transport.__aexit__ = AsyncMock(side_effect=mixed_group)
 
-    client._transport_context = fake_transport  # type: ignore[assignment]
+    client._transport_context = fake_transport
 
     with pytest.raises(BaseExceptionGroup) as exc_info:
         await client.aclose()

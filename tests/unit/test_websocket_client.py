@@ -147,7 +147,7 @@ class TestConnectAndAuth:
         monkeypatch.setattr(client_mod.asyncio, "create_task", _create_task)
 
         client = WebSocketClient("ws://example.com", token="t")
-        client._receive_loop = AsyncMock(return_value=None)  # type: ignore[method-assign]
+        client._receive_loop = AsyncMock(return_value=None)
 
         await client.connect()
 
@@ -165,7 +165,7 @@ class TestConnectAndAuth:
         monkeypatch.setattr(client_mod.asyncio, "create_task", _create_task)
 
         client = WebSocketClient("ws://example.com")
-        client._receive_loop = AsyncMock(return_value=None)  # type: ignore[method-assign]
+        client._receive_loop = AsyncMock(return_value=None)
 
         await client.connect()
 
@@ -188,7 +188,7 @@ class TestConnectAndAuth:
         reconnect = AsyncMock()
         monkeypatch.setattr(client_mod.asyncio, "create_task", _create_task)
         client = WebSocketClient("ws://example.com", reconnect=True)
-        client._reconnect_loop = reconnect  # type: ignore[method-assign]
+        client._reconnect_loop = reconnect
 
         await client.connect()
 
@@ -284,7 +284,7 @@ class TestDisconnectAndReceive:
         )
         client = WebSocketClient("ws://example.com")
         client.websocket = websocket
-        client._handle_message = AsyncMock()  # type: ignore[method-assign]
+        client._handle_message = AsyncMock()
         monkeypatch.setattr(client_mod.asyncio, "create_task", _create_task)
 
         await client._receive_loop()
@@ -312,7 +312,7 @@ class TestDisconnectAndReceive:
         client = WebSocketClient("ws://example.com")
         client.websocket = websocket
         monkeypatch.setattr(client_mod.asyncio, "create_task", _create_task)
-        client._handle_message = AsyncMock()  # type: ignore[method-assign]
+        client._handle_message = AsyncMock()
 
         await client._receive_loop()
 
@@ -338,8 +338,8 @@ class TestReconnectAndMessages:
         _websockets_mock.connect = AsyncMock(return_value=websocket)
         monkeypatch.setattr(client_mod.asyncio, "sleep", AsyncMock())
         monkeypatch.setattr(client_mod.asyncio, "create_task", _create_task)
-        client._receive_loop = AsyncMock(return_value=None)  # type: ignore[method-assign]
-        client.subscribe_to_room = AsyncMock(return_value=None)  # type: ignore[method-assign]
+        client._receive_loop = AsyncMock(return_value=None)
+        client.subscribe_to_room = AsyncMock(return_value=None)
 
         await client._reconnect_loop()
 
@@ -358,7 +358,7 @@ class TestReconnectAndMessages:
         _websockets_mock.connect = AsyncMock(return_value=websocket)
         monkeypatch.setattr(client_mod.asyncio, "sleep", AsyncMock())
         monkeypatch.setattr(client_mod.asyncio, "create_task", _create_task)
-        client._receive_loop = AsyncMock(return_value=None)  # type: ignore[method-assign]
+        client._receive_loop = AsyncMock(return_value=None)
 
         await client._reconnect_loop()
 
@@ -484,7 +484,7 @@ class TestReconnectAndMessages:
         await client.unsubscribe_from_room("room-1")
         assert "room-1" not in client.rooms
 
-        client.send = AsyncMock(return_value=None)  # type: ignore[method-assign]
-        client._emit_event = AsyncMock(return_value=None)  # type: ignore[method-assign]
+        client.send = AsyncMock(return_value=None)
+        client._emit_event = AsyncMock(return_value=None)
         client.event_handlers["evt"] = {lambda data: None}
         await client._emit_event("missing", {})

@@ -337,7 +337,7 @@ class HealthChecker:
     def _create_http_action(self) -> t.Any:
         """Create HTTP action, with fallback if Oneiric unavailable."""
         try:
-            from oneiric.actions.http import (  # type: ignore[import-untyped]
+            from oneiric.actions.http import (
                 HttpFetchAction,
             )
 
@@ -785,7 +785,7 @@ def register_health_tools(  # noqa: C901
         logger.warning(message)
         warnings.warn(message, DeprecationWarning, stacklevel=3)
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def health_check_service(
         service_name: str,
         host: str = "localhost",
@@ -820,7 +820,7 @@ def register_health_tools(  # noqa: C901
         )
         return result.to_dict()
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def health_check_all() -> dict[str, t.Any]:
         """Check health of all configured dependencies.
 
@@ -870,7 +870,7 @@ def register_health_tools(  # noqa: C901
             ),
         }
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def wait_for_dependency(
         dep_service_name: str,
         host: str = "localhost",
@@ -932,7 +932,7 @@ def register_health_tools(  # noqa: C901
 
         return response
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def wait_for_all_dependencies() -> dict[str, t.Any]:
         """Wait for all configured dependencies to become healthy.
 
@@ -970,7 +970,7 @@ def register_health_tools(  # noqa: C901
 
         return response
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def get_liveness() -> dict[str, t.Any]:
         """Get liveness status for this service.
 
@@ -989,7 +989,7 @@ def register_health_tools(  # noqa: C901
             "uptime_seconds": round(ctx.uptime_seconds(), 2),
         }
 
-    @mcp.tool()  # type: ignore[untyped-decorator]
+    @mcp.tool()
     async def get_readiness() -> dict[str, t.Any]:
         """Get readiness status for this service.
 
@@ -1101,7 +1101,7 @@ def register_http_health_route(
         >>> register_http_health_route(mcp, service_name="my-mcp", version="1.0.0")
     """
 
-    @mcp.custom_route("/health", methods=["GET"])  # type: ignore[untyped-decorator]
+    @mcp.custom_route("/health", methods=["GET"])
     async def http_health(request: t.Any) -> t.Any:
         from starlette.responses import JSONResponse
 

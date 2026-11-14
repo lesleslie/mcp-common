@@ -32,4 +32,4 @@ def test_provider_unavailable_error_inherits_from_auth_error():
 
 def test_provider_unavailable_error_includes_provider_name_attribute():
     err = ProviderUnavailableError("timeout", provider="anthropic")
-    assert err.provider == "anthropic"  # type: ignore[attr-defined]
+    assert err.provider == "anthropic"

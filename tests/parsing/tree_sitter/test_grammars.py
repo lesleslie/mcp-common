@@ -27,7 +27,7 @@ def _fake_import(name: str, *, language_raises: Exception | None = None) -> None
                 raise language_raises
             self.value = value
 
-    tree_sitter_mod.Language = FakeLanguage  # type: ignore[attr-defined]
+    tree_sitter_mod.Language = FakeLanguage
     sys.modules["tree_sitter"] = tree_sitter_mod
 
 
@@ -39,15 +39,15 @@ class TestLoadPythonGrammar:
             def __init__(self, value: object) -> None:
                 self.value = value
 
-        tree_sitter_mod.Language = FakeLanguage  # type: ignore[attr-defined]
+        tree_sitter_mod.Language = FakeLanguage
         python_mod = ModuleType("tree_sitter_python")
-        python_mod.language = lambda: b"python-grammar"  # type: ignore[attr-defined]
+        python_mod.language = lambda: b"python-grammar"
         handlers_mod = ModuleType("mcp_common.parsing.tree_sitter.handlers.python")
 
         class FakePythonHandler:
             pass
 
-        handlers_mod.PythonHandler = FakePythonHandler  # type: ignore[attr-defined]
+        handlers_mod.PythonHandler = FakePythonHandler
 
         set_grammar = MagicMock()
         register = MagicMock()
@@ -86,9 +86,9 @@ class TestLoadPythonGrammar:
             def __init__(self, value: object) -> None:
                 raise RuntimeError("boom")
 
-        tree_sitter_mod.Language = FakeLanguage  # type: ignore[attr-defined]
+        tree_sitter_mod.Language = FakeLanguage
         python_mod = ModuleType("tree_sitter_python")
-        python_mod.language = lambda: b"python-grammar"  # type: ignore[attr-defined]
+        python_mod.language = lambda: b"python-grammar"
 
         monkeypatch.setitem(sys.modules, "tree_sitter", tree_sitter_mod)
         monkeypatch.setitem(sys.modules, "tree_sitter_python", python_mod)
@@ -104,9 +104,9 @@ class TestLoadGoGrammar:
             def __init__(self, value: object) -> None:
                 self.value = value
 
-        tree_sitter_mod.Language = FakeLanguage  # type: ignore[attr-defined]
+        tree_sitter_mod.Language = FakeLanguage
         go_mod = ModuleType("tree_sitter_go")
-        go_mod.language = lambda: b"go-grammar"  # type: ignore[attr-defined]
+        go_mod.language = lambda: b"go-grammar"
 
         set_grammar = MagicMock()
         monkeypatch.setitem(sys.modules, "tree_sitter", tree_sitter_mod)
@@ -139,9 +139,9 @@ class TestLoadGoGrammar:
             def __init__(self, value: object) -> None:
                 raise RuntimeError("boom")
 
-        tree_sitter_mod.Language = FakeLanguage  # type: ignore[attr-defined]
+        tree_sitter_mod.Language = FakeLanguage
         go_mod = ModuleType("tree_sitter_go")
-        go_mod.language = lambda: b"go-grammar"  # type: ignore[attr-defined]
+        go_mod.language = lambda: b"go-grammar"
 
         monkeypatch.setitem(sys.modules, "tree_sitter", tree_sitter_mod)
         monkeypatch.setitem(sys.modules, "tree_sitter_go", go_mod)

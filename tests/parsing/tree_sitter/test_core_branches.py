@@ -116,7 +116,7 @@ class TestParseSync:
 
     def test_successful_parse_counts_errors(self, monkeypatch: pytest.MonkeyPatch) -> None:
         fake_tree_sitter = ModuleType("tree_sitter")
-        fake_tree_sitter.Parser = _FakeParser  # type: ignore[attr-defined]
+        fake_tree_sitter.Parser = _FakeParser
         monkeypatch.setitem(sys.modules, "tree_sitter", fake_tree_sitter)
         monkeypatch.setattr(
             "mcp_common.parsing.tree_sitter.grammars.ensure_language_loaded",
@@ -141,7 +141,7 @@ class TestParseSync:
                 raise RuntimeError("parse failed")
 
         fake_tree_sitter = ModuleType("tree_sitter")
-        fake_tree_sitter.Parser = FailingParser  # type: ignore[attr-defined]
+        fake_tree_sitter.Parser = FailingParser
         monkeypatch.setitem(sys.modules, "tree_sitter", fake_tree_sitter)
         monkeypatch.setattr(
             "mcp_common.parsing.tree_sitter.grammars.ensure_language_loaded",

@@ -51,21 +51,21 @@ class MockFastMCP:
     def __init__(self) -> None:
         self._tools: dict[str, object] = {}
 
-    def tool(self):  # type: ignore[no-untyped-def]
+    def tool(self):
         """Mimic ``@server.tool()`` - register decorated function."""
 
-        def decorator(func):  # type: ignore[no-untyped-def]
+        def decorator(func):
             self._tools[func.__name__] = func
             return func
 
         return decorator
 
-    def add_tool(self, tool):  # type: ignore[no-untyped-def]
+    def add_tool(self, tool):
         """Mimic ``server.add_tool()`` - register a Tool instance."""
         # Tool.from_function returns a Tool; Tool has a .name attribute.
         self._tools[tool.name] = tool
 
-    async def list_tools(self):  # type: ignore[no-untyped-def]
+    async def list_tools(self):
         """Mimic FastMCP.list_tools() - return Tool-like objects."""
         return [_NamedTool(n) for n in self._tools]
 
@@ -109,7 +109,7 @@ class TestBaselineModule:
     def test_register_baseline_tools_rejects_non_fastmcp_servers(self) -> None:
         """A plain object without .tool() / .add_tool() should fail loudly."""
         with pytest.raises(TypeError, match="FastMCP-like server"):
-            register_baseline_tools(object())  # type: ignore[arg-type]
+            register_baseline_tools(object())
 
 
 # ---------------------------------------------------------------------------
@@ -175,7 +175,7 @@ class TestBaselineDiscoverTools:
         """If ``server.list_tools()`` blows up, we still return a valid envelope."""
 
         class BrokenServer(MockFastMCP):
-            async def list_tools(self):  # type: ignore[override]
+            async def list_tools(self):
                 raise RuntimeError("tool registry unavailable")
 
         server = BrokenServer()

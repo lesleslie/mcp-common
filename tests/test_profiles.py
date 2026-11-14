@@ -346,12 +346,12 @@ class TestFullServerInit:
 
     def test_auth_backend_stored(self) -> None:
         backend = object()  # use plain object as a stand-in
-        server = FullServer(name="test-full", auth=backend)  # type: ignore[arg-type]
+        server = FullServer(name="test-full", auth=backend)
         assert server.auth is backend
 
     def test_telemetry_backend_stored(self) -> None:
         backend = object()
-        server = FullServer(name="test-full", telemetry=backend)  # type: ignore[arg-type]
+        server = FullServer(name="test-full", telemetry=backend)
         assert server.telemetry is backend
 
     def test_settings_created_by_default(self) -> None:

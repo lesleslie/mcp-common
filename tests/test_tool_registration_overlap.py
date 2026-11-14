@@ -49,7 +49,7 @@ async def _tool_names(server: FastMCP) -> list[str]:
     return [tool.name for tool in await server.list_tools()]
 
 
-async def _tool(server: FastMCP, name: str):  # type: ignore[no-untyped-def]
+async def _tool(server: FastMCP, name: str):
     """Return the registered tool named ``name``."""
     for tool in await server.list_tools():
         if tool.name == name:

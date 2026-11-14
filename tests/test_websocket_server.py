@@ -686,7 +686,7 @@ class TestStartHandlerBranches:
         def failing_auth(_token: str) -> None:
             raise RuntimeError("auth boom")
 
-        srv.authenticate_websocket = failing_auth  # type: ignore[method-assign]
+        srv.authenticate_websocket = failing_auth
         auth_ws = _FakeWebSocket(
             recv_messages=[
                 WebSocketProtocol.encode(
@@ -730,7 +730,7 @@ class TestStartHandlerBranches:
         def failing_auth(_token: str) -> None:
             raise RuntimeError("auth boom")
 
-        auth_required.authenticate_websocket = failing_auth  # type: ignore[method-assign]
+        auth_required.authenticate_websocket = failing_auth
         auth_ws = _FakeWebSocket(
             recv_messages=[
                 WebSocketProtocol.encode(
@@ -787,7 +787,7 @@ class TestStartHandlerBranches:
         async def failing_connect(_websocket: Any, _connection_id: str) -> None:
             raise RuntimeError("connect boom")
 
-        srv.on_connect = failing_connect  # type: ignore[method-assign]
+        srv.on_connect = failing_connect
         await srv.start()
 
         with pytest.raises(RuntimeError, match="connect boom"):
@@ -1163,7 +1163,7 @@ class TestStop:
     async def test_stop_calls_cleanup_auto_cert(self) -> None:
         srv = ConcreteServer()
         srv.is_running = True
-        srv._cleanup_auto_cert = MagicMock()  # type: ignore[method-assign]
+        srv._cleanup_auto_cert = MagicMock()
 
         await srv.stop()
 
@@ -1297,8 +1297,8 @@ class TestStart:
         authenticator.authenticate_connection.return_value = {"user_id": "alice"}
         srv = ConcreteServer(require_auth=True, authenticator=authenticator, enable_metrics=True)
         srv.metrics = MagicMock()
-        srv.on_connect = AsyncMock()  # type: ignore[method-assign]
-        srv.on_disconnect = AsyncMock()  # type: ignore[method-assign]
+        srv.on_connect = AsyncMock()
+        srv.on_disconnect = AsyncMock()
 
         mock_serve = AsyncMock(return_value=MagicMock())
         _websockets_mock.serve = mock_serve
@@ -1419,8 +1419,8 @@ class TestStart:
         connection_closed_exc = type("ConnectionClosed", (Exception,), {})
         _websockets_mock.exceptions = SimpleNamespace(ConnectionClosed=connection_closed_exc)
         srv = ConcreteServer()
-        srv.on_connect = AsyncMock()  # type: ignore[method-assign]
-        srv.on_disconnect = AsyncMock()  # type: ignore[method-assign]
+        srv.on_connect = AsyncMock()
+        srv.on_disconnect = AsyncMock()
 
         mock_serve = AsyncMock(return_value=MagicMock())
         _websockets_mock.serve = mock_serve

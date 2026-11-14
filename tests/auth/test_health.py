@@ -24,7 +24,7 @@ class MockProvider:
     async def health(self) -> ProviderHealth:
         return ProviderHealth(
             name=self._name,
-            state=self._state,  # type: ignore[arg-type]
+            state=self._state,
             last_check_at=datetime.now(UTC),
             last_error=self._error,
         )

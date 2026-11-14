@@ -297,7 +297,7 @@ class WebSocketServer(ABC):
             logger.warning("Authentication attempted but no authenticator configured")
             return None
 
-        return self.authenticator.authenticate_connection(token)  # type: ignore[no-any-return]
+        return self.authenticator.authenticate_connection(token)
 
     async def start(self) -> None:  # noqa: C901  # noqa: C901
         """Start the WebSocket server."""

@@ -241,7 +241,7 @@ async def _apply_tool_profile_async(
 
     # Remove existing discover_tools if present (use _local_provider, the FastMCP 3.4+ public attr)
     try:
-        server._local_provider.remove_tool("discover_tools")  # type: ignore[attr-defined]
+        server._local_provider.remove_tool("discover_tools")
     except (KeyError, AttributeError, ValueError) as e:
         logger.debug("No existing discover_tools to remove (%s); registering fresh", e)
 

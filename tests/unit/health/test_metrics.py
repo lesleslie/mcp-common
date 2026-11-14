@@ -86,15 +86,15 @@ def test_metrics_register_lazily_on_first_call(registry: object) -> None:
     # Must not raise on first or second call (lazy registration must
     # reuse the cached instances, not re-register).
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=snap,
         repo="akosha",
         halflife_seconds=300,
         duration_ms=1.5,
     )
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=snap,
         repo="akosha",
         halflife_seconds=300,
         duration_ms=1.5,
@@ -110,8 +110,8 @@ def test_feed_status_gauge_reflects_aggregator_verdict(registry: object) -> None
         }
     )
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=snap,
         repo="akosha",
         halflife_seconds=300,
         duration_ms=1.0,
@@ -121,7 +121,7 @@ def test_feed_status_gauge_reflects_aggregator_verdict(registry: object) -> None
     for feed in ("local_traces", "code_graphs"):
         assert (
             _read_metric_value(
-                registry,  # type: ignore[arg-type]
+                registry,
                 "health_feed_status",
                 {"repo": "akosha", "feed": feed, "status": "healthy"},
             )
@@ -131,7 +131,7 @@ def test_feed_status_gauge_reflects_aggregator_verdict(registry: object) -> None
         for status_value in ("warming_up", "degraded", "failed"):
             assert (
                 _read_metric_value(
-                    registry,  # type: ignore[arg-type]
+                    registry,
                     "health_feed_status",
                     {"repo": "akosha", "feed": feed, "status": status_value},
                 )
@@ -148,15 +148,15 @@ def test_status_flip_clears_prior_status_series(registry: object) -> None:
         }
     )
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=healthy_snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=healthy_snap,
         repo="akosha",
         halflife_seconds=300,
         duration_ms=1.0,
     )
     assert (
         _read_metric_value(
-            registry,  # type: ignore[arg-type]
+            registry,
             "health_feed_status",
             {"repo": "akosha", "feed": "local_traces", "status": "healthy"},
         )
@@ -175,8 +175,8 @@ def test_status_flip_clears_prior_status_series(registry: object) -> None:
         }
     )
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=degraded_snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=degraded_snap,
         repo="akosha",
         halflife_seconds=300,
         duration_ms=1.0,
@@ -184,7 +184,7 @@ def test_status_flip_clears_prior_status_series(registry: object) -> None:
     # New current status = degraded.
     assert (
         _read_metric_value(
-            registry,  # type: ignore[arg-type]
+            registry,
             "health_feed_status",
             {"repo": "akosha", "feed": "local_traces", "status": "degraded"},
         )
@@ -194,7 +194,7 @@ def test_status_flip_clears_prior_status_series(registry: object) -> None:
     # alerts would keep firing the stale series forever).
     assert (
         _read_metric_value(
-            registry,  # type: ignore[arg-type]
+            registry,
             "health_feed_status",
             {"repo": "akosha", "feed": "local_traces", "status": "healthy"},
         )
@@ -209,15 +209,15 @@ def test_halflife_seconds_gauge_carries_current_value(registry: object) -> None:
     )
 
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=snap,
         repo="akosha",
         halflife_seconds=300,
         duration_ms=1.0,
     )
     assert (
         _read_metric_value(
-            registry,  # type: ignore[arg-type]
+            registry,
             "mcp_common_health_halflife_seconds",
             {"repo": "akosha"},
         )
@@ -227,15 +227,15 @@ def test_halflife_seconds_gauge_carries_current_value(registry: object) -> None:
     # ``--health-disable-decay`` sets halflife to 0; the gauge
     # must reflect that so the BodaiHealthDecayDisabled alert fires.
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=snap,
         repo="akosha",
         halflife_seconds=0,
         duration_ms=1.0,
     )
     assert (
         _read_metric_value(
-            registry,  # type: ignore[arg-type]
+            registry,
             "mcp_common_health_halflife_seconds",
             {"repo": "akosha"},
         )
@@ -249,15 +249,15 @@ def test_per_repo_isolation(registry: object) -> None:
         {"local_traces": HealthFeedState(entities_count=10, cycles_total=5)}
     )
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=snap,
         repo="akosha",
         halflife_seconds=300,
         duration_ms=1.0,
     )
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=snap,
         repo="session-buddy",
         halflife_seconds=300,
         duration_ms=1.0,
@@ -265,7 +265,7 @@ def test_per_repo_isolation(registry: object) -> None:
 
     assert (
         _read_metric_value(
-            registry,  # type: ignore[arg-type]
+            registry,
             "health_feed_status",
             {"repo": "akosha", "feed": "local_traces", "status": "healthy"},
         )
@@ -273,7 +273,7 @@ def test_per_repo_isolation(registry: object) -> None:
     )
     assert (
         _read_metric_value(
-            registry,  # type: ignore[arg-type]
+            registry,
             "health_feed_status",
             {"repo": "session-buddy", "feed": "local_traces", "status": "healthy"},
         )
@@ -282,7 +282,7 @@ def test_per_repo_isolation(registry: object) -> None:
     # And each repo's halflife gauge is independent.
     assert (
         _read_metric_value(
-            registry,  # type: ignore[arg-type]
+            registry,
             "mcp_common_health_halflife_seconds",
             {"repo": "akosha"},
         )
@@ -290,7 +290,7 @@ def test_per_repo_isolation(registry: object) -> None:
     )
     assert (
         _read_metric_value(
-            registry,  # type: ignore[arg-type]
+            registry,
             "mcp_common_health_halflife_seconds",
             {"repo": "session-buddy"},
         )
@@ -304,15 +304,15 @@ def test_aggregate_duration_histogram_observes_values(registry: object) -> None:
         {"local_traces": HealthFeedState(entities_count=10, cycles_total=5)}
     )
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=snap,
         repo="akosha",
         halflife_seconds=300,
         duration_ms=1.5,
     )
     update_health_metrics(
-        registry=registry,  # type: ignore[arg-type]
-        snap=snap,  # type: ignore[arg-type]
+        registry=registry,
+        snap=snap,
         repo="akosha",
         halflife_seconds=300,
         duration_ms=2.5,

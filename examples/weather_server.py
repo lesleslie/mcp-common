@@ -261,7 +261,7 @@ async def main() -> None:
 
     # Run the FastMCP server
     try:
-        await mcp.run()  # type: ignore[func-returns-value]
+        await mcp.run()
     finally:
         # Cleanup: Close HTTP client connections (Oneiric lifecycle)
         await http_adapter.cleanup()

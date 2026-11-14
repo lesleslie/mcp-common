@@ -244,7 +244,7 @@ class TestValidationMixinURLParts:
             # ``port`` is typed as ``int | None``; pass a ``str`` deliberately
             # so the validator rejects it. Both mypy and ty ignore the
             # incompatible argument below.
-            VM.validate_url_parts(host="localhost", port="8080")  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            VM.validate_url_parts(host="localhost", port="8080")  # ty: ignore[invalid-argument-type]
 
     def test_none_port_passes(self) -> None:
         """Test validation passes with None port (optional)."""

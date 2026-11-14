@@ -113,7 +113,7 @@ class TestEnsureDualUseDecorator:
         with pytest.raises(TypeError) as exc_info:
             @ensure_dual_use
             class InvalidCLI:
-                cli = "not a method"  # type: ignore[assignment]
+                cli = "not a method"
 
                 @staticmethod
                 async def mcp(**kwargs) -> dict:
@@ -131,7 +131,7 @@ class TestEnsureDualUseDecorator:
                 def cli(args: list[str]) -> str:
                     return "output"
 
-                mcp = "not a method"  # type: ignore[assignment]
+                mcp = "not a method"
 
         assert "mcp must be callable" in str(exc_info.value)
 

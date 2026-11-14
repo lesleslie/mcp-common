@@ -359,7 +359,7 @@ class TestLaunch:
 
         def _track_loader(path: object) -> dict[str, str]:
             loader_calls.append(1)
-            return real_loader(path)  # type: ignore[arg-type]
+            return real_loader(path)
 
         mocker.patch(
             "mcp_common.server.launcher.load_secrets", side_effect=_track_loader

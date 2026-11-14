@@ -41,7 +41,7 @@ def test_principal_is_frozen():
         raw_claims={},
     )
     try:
-        p.subject = "other"  # type: ignore[misc]
+        p.subject = "other"
     except Exception as exc:  # FrozenInstanceError or AttributeError
         assert isinstance(exc, (AttributeError,))
         return
