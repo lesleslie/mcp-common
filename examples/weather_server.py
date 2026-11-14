@@ -219,7 +219,7 @@ async def main() -> None:
     )
     # Set base_url if provided in settings
     if settings.base_url:
-        http_settings.base_url = settings.base_url  # type: ignore
+        http_settings.base_url = settings.base_url
 
     # Initialize HTTP adapter (Oneiric pattern - async lifecycle)
     http_adapter = HTTPClientAdapter(settings=http_settings)

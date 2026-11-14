@@ -61,7 +61,7 @@ class TestConcurrency:
             tasks.append(load_config())
 
         results = await asyncio.gather(*tasks)
-        assert all(r.test_field == "default" for r in results)  # type: ignore
+        assert all(r.test_field == "default" for r in results)  # ty: ignore[missing-attribute]
 
     @pytest.mark.asyncio
     async def test_concurrent_sanitization(self) -> None:

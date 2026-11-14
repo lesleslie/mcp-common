@@ -488,17 +488,17 @@ class TestSanitizeInputAdditional:
     def test_non_string_raises_value_error(self) -> None:
         """Non-string input should raise ValueError."""
         with pytest.raises(ValueError, match="Expected string"):
-            sanitize_input(123)  # type: ignore
+            sanitize_input(123)
 
     def test_none_raises_value_error(self) -> None:
         """None input should raise ValueError."""
         with pytest.raises(ValueError, match="Expected string"):
-            sanitize_input(None)  # type: ignore
+            sanitize_input(None)
 
     def test_list_raises_value_error(self) -> None:
         """List input should raise ValueError."""
         with pytest.raises(ValueError, match="Expected string"):
-            sanitize_input(["a", "b"])  # type: ignore
+            sanitize_input(["a", "b"])
 
     def test_strip_html_and_max_length(self) -> None:
         """strip_html should apply before max_length check."""

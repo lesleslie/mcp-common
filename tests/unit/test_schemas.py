@@ -403,7 +403,7 @@ class TestToolInputValidation:
             ToolInput(
                 name="test",
                 description="Test",
-                parameters="not a dict",  # type: ignore
+                parameters="not a dict",  # ty: ignore[invalid-argument-type]
                 example={},
             )
 
@@ -421,7 +421,7 @@ class TestToolInputValidation:
                 name="test",
                 description="Test",
                 parameters={},
-                example="not a dict",  # type: ignore
+                example="not a dict",  # ty: ignore[invalid-argument-type]
             )
 
 

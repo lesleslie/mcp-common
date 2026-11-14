@@ -22,7 +22,7 @@ def test_unset_env_falls_through_to_full(monkeypatch):
     monkeypatch.delenv("TEST_PROFILE", raising=False)
     # Should NOT raise InvalidProfileError; falls through to FULL
     apply_tool_profile(
-        server=None,  # type: ignore
+        server=None,  # ty: ignore[invalid-argument-type]
         profile_env_var="TEST_PROFILE",
         registrations={
             ToolProfile.MINIMAL: [],
@@ -39,7 +39,7 @@ def test_invalid_profile_error_on_set_but_empty(monkeypatch):
     monkeypatch.setenv("TEST_PROFILE", "")
     with pytest.raises(InvalidProfileError):
         apply_tool_profile(
-            server=None,  # type: ignore
+            server=None,  # ty: ignore[invalid-argument-type]
             profile_env_var="TEST_PROFILE",
             registrations={},
             registration_map={},
@@ -51,7 +51,7 @@ def test_invalid_profile_error_on_whitespace(monkeypatch):
     monkeypatch.setenv("TEST_PROFILE", "   ")
     with pytest.raises(InvalidProfileError):
         apply_tool_profile(
-            server=None,  # type: ignore
+            server=None,  # ty: ignore[invalid-argument-type]
             profile_env_var="TEST_PROFILE",
             registrations={},
             registration_map={},
@@ -63,7 +63,7 @@ def test_invalid_profile_error_on_unknown_value(monkeypatch):
     monkeypatch.setenv("TEST_PROFILE", "bogus")
     with pytest.raises(InvalidProfileError):
         apply_tool_profile(
-            server=None,  # type: ignore
+            server=None,  # ty: ignore[invalid-argument-type]
             profile_env_var="TEST_PROFILE",
             registrations={},
             registration_map={},
@@ -76,7 +76,7 @@ def test_valid_profiles_accepted(monkeypatch):
     for value in ("minimal", "MINIMAL", "Minimal", "standard", "full", "FULL"):
         monkeypatch.setenv("TEST_PROFILE", value)
         apply_tool_profile(
-            server=None,  # type: ignore
+            server=None,  # ty: ignore[invalid-argument-type]
             profile_env_var="TEST_PROFILE",
             registrations={
                 ToolProfile.MINIMAL: [],
@@ -93,7 +93,7 @@ def test_all_tools_at_full_requires_register_all_fn(monkeypatch):
     monkeypatch.setenv("TEST_PROFILE", "full")
     with pytest.raises(ValueError, match="register_all_fn"):
         apply_tool_profile(
-            server=None,  # type: ignore
+            server=None,  # ty: ignore[invalid-argument-type]
             profile_env_var="TEST_PROFILE",
             registrations={
                 ToolProfile.MINIMAL: [],
@@ -101,7 +101,7 @@ def test_all_tools_at_full_requires_register_all_fn(monkeypatch):
                 ToolProfile.FULL: ALL_TOOLS,
             },
             registration_map={},
-            register_all_fn=None,  # type: ignore
+            register_all_fn=None,
         )
 
 

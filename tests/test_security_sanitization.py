@@ -299,7 +299,7 @@ class TestSanitizeInput:
     def test_sanitize_rejects_non_string(self) -> None:
         """Should reject non-string inputs."""
         with pytest.raises(ValueError, match="Expected string"):
-            sanitize_input(123)  # type: ignore
+            sanitize_input(123)
 
     def test_sanitize_enforces_max_length(self) -> None:
         """Should reject strings exceeding max_length."""

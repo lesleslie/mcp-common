@@ -520,7 +520,7 @@ def test_apply_tool_profile_sync_no_server(monkeypatch):
     monkeypatch.setenv("TEST_PROFILE", "minimal")
     # Sync call, no server — should not raise
     apply_tool_profile(
-        server=None,  # type: ignore
+        server=None,  # ty: ignore[invalid-argument-type]
         profile_env_var="TEST_PROFILE",
         registrations={
             ToolProfile.MINIMAL: [],
@@ -540,7 +540,7 @@ async def test_async_helper_with_server_none(monkeypatch):
     monkeypatch.setenv("TEST_PROFILE", "minimal")
     # No server, no error
     await _apply_tool_profile(
-        server=None,  # type: ignore
+        server=None,  # ty: ignore[invalid-argument-type]
         profile_env_var="TEST_PROFILE",
         registrations={
             ToolProfile.MINIMAL: [],
