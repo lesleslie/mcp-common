@@ -25,6 +25,8 @@ try:
 except ImportError:
     WEBSOCKETS_AVAILABLE = False
 
+from mcp_common.exceptions import ServerConfigurationError
+
 from .metrics import WebSocketMetrics
 from .protocol import (
     MessageType,
@@ -300,10 +302,26 @@ class WebSocketServer(ABC):
         return self.authenticator.authenticate_connection(token)
 
     async def start(self) -> None:
-        """Start the WebSocket server."""
+        """Start the WebSocket server.
+
+        Raises:
+            ServerConfigurationError: ``require_auth`` is enabled but no
+                authenticator is configured. Starting in that state would
+                accept connections that were never authenticated, so the
+                server refuses to come up instead.
+        """
         if self.is_running:
             logger.warning(f"WebSocket server already running on {self.uri}")
             return
+
+        if self.require_auth and self.authenticator is None:
+            raise ServerConfigurationError(
+                "require_auth=True requires an authenticator, but none is "
+                "configured. Pass authenticator=... to the constructor (or "
+                "set server.authenticator before starting), or set "
+                "require_auth=False to serve unauthenticated connections "
+                "deliberately."
+            )
 
         logger.info(f"Starting WebSocket server on {self.uri}")
 
@@ -338,8 +356,12 @@ class WebSocketServer(ABC):
 
         connection_id = str(uuid.uuid4())
 
-        # Handle authentication if required
-        if self.require_auth and self.authenticator:
+        # Handle authentication if required. The guard deliberately does not
+        # also test for an authenticator: with `require_auth` set, every
+        # connection must go through the handshake, so a server that somehow
+        # lost its authenticator rejects the connection rather than accepting
+        # it unauthenticated.
+        if self.require_auth:
             authorized = await self._authenticate_connection(websocket, connection_id)
             if not authorized:
                 return

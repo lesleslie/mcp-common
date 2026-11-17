@@ -10,6 +10,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from mcp_common.exceptions import ServerConfigurationError
+
 # ---------------------------------------------------------------------------
 # Module-level mock: ensure websockets is never actually imported.
 # This must happen BEFORE any import of the server module.
@@ -937,7 +939,91 @@ class TestStartHandlerBranches:
 
 
 # ===================================================================
-# 11. SSL context initialization
+# 11. require_auth configuration
+# ===================================================================
+
+class TestRequireAuthConfiguration:
+    """`require_auth` must fail closed when no authenticator is configured."""
+
+    @pytest.mark.asyncio
+    async def test_refuses_to_start_without_an_authenticator(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A server that cannot authenticate must not come up."""
+        srv = ConcreteServer(require_auth=True)
+        assert srv.authenticator is None
+
+        async def fake_serve(handler, host, port, ssl=None, **kwargs):
+            return SimpleNamespace()
+
+        monkeypatch.setattr(_websockets_mock, "serve", fake_serve, raising=False)
+
+        with pytest.raises(ServerConfigurationError, match="require_auth"):
+            await srv.start()
+
+        assert srv.is_running is False
+
+    @pytest.mark.asyncio
+    async def test_rejects_connection_when_authenticator_is_missing(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Losing the authenticator after startup rejects, never accepts."""
+        srv = ConcreteServer(
+            require_auth=True, authenticator=MagicMock(), enable_metrics=True
+        )
+        srv.metrics = MagicMock()
+        srv.on_connect = AsyncMock()
+        captured: dict[str, Any] = {}
+
+        async def fake_serve(handler, host, port, ssl=None, **kwargs):
+            captured["handler"] = handler
+            return SimpleNamespace()
+
+        monkeypatch.setattr(_websockets_mock, "serve", fake_serve, raising=False)
+
+        await srv.start()
+
+        # The authenticator goes away after the server came up.
+        srv.authenticator = None
+
+        rejected_ws = _FakeWebSocket(
+            recv_messages=[
+                WebSocketProtocol.encode(
+                    WebSocketProtocol.create_request("auth", {"token": "some-token"})
+                )
+            ]
+        )
+        await captured["handler"](rejected_ws)
+
+        error = WebSocketProtocol.decode(rejected_ws.sent_messages[0])
+        assert error.error_code == "AUTH_FAILED"
+        assert rejected_ws.closed == [(1008, "Authentication failed")]
+        srv.metrics.on_connection_error.assert_called_with("auth_failed")
+        assert srv.connections == {}
+        srv.on_connect.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_starts_normally_with_an_authenticator(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The ordinary require_auth + authenticator configuration still works."""
+        srv = ConcreteServer(require_auth=True, authenticator=MagicMock())
+        captured: dict[str, Any] = {}
+
+        async def fake_serve(handler, host, port, ssl=None, **kwargs):
+            captured["handler"] = handler
+            return SimpleNamespace()
+
+        monkeypatch.setattr(_websockets_mock, "serve", fake_serve, raising=False)
+
+        await srv.start()
+
+        assert srv.is_running is True
+        assert callable(captured["handler"])
+
+
+# ===================================================================
+# 12. SSL context initialization
 # ===================================================================
 
 class TestInitializeSslContext:
