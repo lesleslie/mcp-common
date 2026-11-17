@@ -1,56 +1,3 @@
-## [0.36.0] - 2026-11-13
-
-### Added
-
-- health: Let a server contribute its own readiness state
-
-## [0.35.0] - 2026-11-13
-
-### Changed
-
-- Feat/mcp-common-phase2-tool-disambiguation -> main
-
-### Fixed
-
-- health: Log the duplicate-registration skip at debug level
-- health: Use contextlib.suppress for the weak-reference guard
-
-### Documentation
-
-- changelog: Record the health-surface collapse for the next release
-
-### Build
-
-- deps: Add a 7-day dependency cooldown with CVE and tooling carve-outs
-
-## [0.34.3] - 2026-11-07
-
-### Internal
-
-- gitignore: Ignore the Understand-Anything knowledge graph
-
-## [0.34.2] - 2026-11-01
-
-### Changed
-
-- Drop every reference to the retired Bodai component
-
-### Documentation
-
-- websocket: Name the adapter event group by what it holds
-
-## [0.34.1] - 2026-10-29
-
-### Performance
-
-- Skip Mypy import traversal in the refurb hook
-
-### Documentation
-
-- changelog: Repair the release record
-- Correct the version claim and the dependency drift
-- Stop restating the version in CLAUDE.md so the release audit passes
-
 ## [Unreleased]
 
 ### Added
@@ -123,6 +70,17 @@
   synchronised to match. See
   [the ratchet refresh memo](docs/audits/2026-11-13-coverage-ratchet-refresh.md).
 
+### Removed
+
+- llm: `mcp_common.llm` — the llm subsystem left this repo. The provider
+  transport (`OpenAICompatibleProvider`), the chaining layer
+  (`FallbackChain`), the settings (`LLMSettings` / `ProviderConfig`) and the
+  types now ship from `oneiric.adapters.llm`. Plan:
+  `oneiric/docs/plans/2026-10-11-move-llm-from-mcp-common-to-oneiric.md`.
+  The 0.34.0 entry for ProviderConfig.default_headers describes a field of
+  that subsystem, so it is named there in plain text rather than as a
+  symbol of this tree.
+
 ### Internal
 
 - health: the duplicate-registration skip is logged at debug level, not
@@ -157,17 +115,72 @@
 
 - deps: Add a 7-day dependency cooldown with CVE and tooling carve-outs
 
+## [0.36.0] - 2026-11-13
+
+### Added
+
+- health: Let a server contribute its own readiness state
+
+## [0.35.0] - 2026-11-13
+
+### Changed
+
+- Feat/mcp-common-phase2-tool-disambiguation -> main
+
+### Fixed
+
+- health: Log the duplicate-registration skip at debug level
+- health: Use contextlib.suppress for the weak-reference guard
+
+### Documentation
+
+- changelog: Record the health-surface collapse for the next release
+
+### Build
+
+- deps: Add a 7-day dependency cooldown with CVE and tooling carve-outs
+
+## [0.34.3] - 2026-11-07
+
+### Internal
+
+- gitignore: Ignore the Understand-Anything knowledge graph
+
+## [0.34.2] - 2026-11-01
+
+### Changed
+
+- Drop every reference to the retired Bodai component
+
+### Documentation
+
+- websocket: Name the adapter event group by what it holds
+
+## [0.34.1] - 2026-10-29
+
+### Performance
+
+- Skip Mypy import traversal in the refurb hook
+
+### Documentation
+
+- changelog: Repair the release record
+- Correct the version claim and the dependency drift
+- Stop restating the version in CLAUDE.md so the release audit passes
+
 ## [0.34.0] - 2026-10-29
 
 ### Added
 
-- llm: `ProviderConfig.default_headers` — extra HTTP headers sent with every
+- llm: ProviderConfig.default_headers — extra HTTP headers sent with every
   request to a provider. They are merged with the SDK's own headers, never
   substituted for them, so `Authorization` still comes from `api_key`. The
   Bifrost gateway path uses this to carry the gateway virtual key
   (`x-bf-vk`) and the cache headers (`x-bf-cache-type`, `x-bf-cache-key`,
   `x-bf-cache-no-store`) in headers rather than in the URL or the bearer
-  token. The local no-auth provider path merges them the same way.
+  token. The local no-auth provider path merges them the same way. The llm
+  subsystem, this field included, moved to oneiric on 2026-11-14, so this
+  repo no longer ships it.
 - llm: a task may carry its own `extra_headers`, which are passed to the
   SDK call for that request alone — for callers that need to vary the
   headers per request, such as a per-tenant cache bucket. The key is
