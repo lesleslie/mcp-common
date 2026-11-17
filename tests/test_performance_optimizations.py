@@ -77,27 +77,44 @@ class TestValidationCaching:
     def test_cached_version_reuses_result(self) -> None:
         """Verify cached version actually caches."""
         import time
+        import uuid
 
-        key = "sk-" + "1234567890abcdefghijklmnopqrstuvwxyz" + "123456789012"
+        # A key nothing else has validated, so the first call is genuinely
+        # cold. The cache is process-wide and an earlier test in this class
+        # already validated the shared fixture key, which made this compare
+        # two cache hits and measure noise instead of the cache.
+        key = "sk-" + uuid.uuid4().hex + uuid.uuid4().hex[:16]
 
-        # First call - should be slower
+        info_before = validate_api_key_format_cached.cache_info()
+
+        # First call - should be a cache miss
         start = time.perf_counter()
         result1 = validate_api_key_format_cached(key, provider="openai")
         first_call_time = time.perf_counter() - start
 
-        # Second call - should be much faster (cached)
+        info_after_first = validate_api_key_format_cached.cache_info()
+
+        # Second call - should be a cache hit
         start = time.perf_counter()
         result2 = validate_api_key_format_cached(key, provider="openai")
         second_call_time = time.perf_counter() - start
 
-        assert result1 == result2 == key
-        print(f"\nFirst call: {first_call_time * 1000:.2f}μs")
-        print(f"Second call (cached): {second_call_time * 1000:.2f}μs")
-        print(f"Speedup: {first_call_time / second_call_time:.2f}x")
+        info_after_second = validate_api_key_format_cached.cache_info()
 
-        # Cached should be significantly faster
-        # (At least 2x speedup, typically much more)
-        assert second_call_time < first_call_time / 2
+        assert result1 == result2 == key
+
+        # The cache itself is the thing under test, so assert on the cache's
+        # own bookkeeping rather than on elapsed time. A wall-clock ratio
+        # cannot carry this assertion: CPU and branch-predictor warm-up
+        # alone makes a second call 2-4x faster than the first, so a timing
+        # threshold still passes when the cache is removed entirely. The
+        # miss-then-hit sequence is what "the cached version caches" means.
+        assert info_after_first.misses == info_before.misses + 1
+        assert info_after_second.hits == info_after_first.hits + 1
+
+        print(f"\nFirst call: {first_call_time * 1_000_000:.2f}μs")
+        print(f"Second call (cached): {second_call_time * 1_000_000:.2f}μs")
+        print(f"Speedup: {first_call_time / second_call_time:.2f}x")
 
     def test_cache_different_providers(self) -> None:
         """Verify cache keys include provider."""
