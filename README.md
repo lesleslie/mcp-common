@@ -742,32 +742,38 @@ things:
 |---|---|---|
 | `node` on `PATH` | runs the renderer | `brew install node` |
 | `mermaid-cli` | provides `mermaid.core.mjs` | `brew install mermaid-cli` |
-| `jsdom` | provides the DOM the renderer needs | `npm install` in the repo root |
+| `jsdom` | provides the DOM the renderer needs | `npm install -g jsdom` |
 
-`npm install` writes `node_modules/`, which is gitignored, so a fresh clone
-and every git worktree start without it.
+`jsdom` is installed **machine-wide** on purpose. The repo-local
+`node_modules/jsdom/` is gitignored, so a fresh clone and every git worktree
+start without it -- and the quality gate runs inside a fresh git worktree.
+A global install resolves from the checkout and the worktree alike, so the
+guard checks the diagrams in both. `npm install` in the repo root still
+works, and pins jsdom through `package-lock.json`.
 
 **Guard policy.** The repository decides how strict the guard is, in
 `pyproject.toml`:
 
 ```toml
 [tool.mermaid_guard]
-policy = "optional"   # or "required"
+policy = "required"
 ```
 
-- `optional` - the guard skips when the toolchain is absent, so a contributor
-  without Node can still run the suite. The diagrams are simply unchecked on
-  that machine.
-- `required` - the guard fails when the toolchain is absent. Use this where the
-  diagrams have to be checked, such as CI.
+- `required` - the guard fails when the toolchain is absent. A guard that
+  quietly skips is a guard that quietly stops guarding, and this repo has
+  no separate CI to hide behind: crackerjack is the gate, and it runs on
+  your own machine.
+- `optional` - the guard skips when the toolchain is absent, so a machine
+  without Node can still run the suite. The diagrams are simply unchecked
+  on that machine.
 
 `MCP_COMMON_REQUIRE_MERMAID=1` can only tighten the policy: it makes the guard
 required whatever the repository says. No environment value makes a
 repo-required guard optional, and an unrecognised value is a configuration
 error rather than a silent opt-out.
 
-If `jsdom` lives somewhere other than `node_modules/jsdom/lib/api.js`, point
-the guard at it:
+If `jsdom` lives somewhere other than the global npm prefix or
+`node_modules/jsdom/lib/api.js`, point the guard at it:
 
 ```bash
 export MCP_COMMON_JSDOM=/absolute/path/to/jsdom/lib/api.js
