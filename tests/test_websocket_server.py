@@ -698,6 +698,77 @@ class TestStartHandlerBranches:
         assert auth_ws.closed == [(1011, "Authentication error")]
         srv.metrics.on_connection_error.assert_called_with("auth_error")
 
+    @pytest.mark.parametrize(
+        "auth_data",
+        [{}, {"token": None}, {"token": 123}],
+        ids=["missing", "null", "non-string"],
+    )
+    @pytest.mark.asyncio
+    async def test_auth_request_without_usable_token_is_rejected(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        auth_data: dict[str, Any],
+    ) -> None:
+        """A missing, null or non-string token is rejected before authenticating."""
+        srv = ConcreteServer(
+            require_auth=True, authenticator=MagicMock(), enable_metrics=True
+        )
+        srv.metrics = MagicMock()
+        srv.on_connect = AsyncMock()
+        captured: dict[str, Any] = {}
+
+        async def fake_serve(handler, host, port, ssl=None, **kwargs):
+            captured["handler"] = handler
+            return SimpleNamespace()
+
+        monkeypatch.setattr(_websockets_mock, "serve", fake_serve, raising=False)
+
+        await srv.start()
+
+        request = WebSocketProtocol.create_request("auth", auth_data)
+        rejected_ws = _FakeWebSocket(recv_messages=[WebSocketProtocol.encode(request)])
+        await captured["handler"](rejected_ws)
+
+        error = WebSocketProtocol.decode(rejected_ws.sent_messages[0])
+        assert error.error_code == "AUTH_FAILED"
+        assert error.correlation_id == request.correlation_id
+        assert rejected_ws.closed == [(1008, "Authentication failed")]
+        srv.metrics.on_connection_error.assert_called_with("auth_missing")
+        # The rejected connection must never reach the message lifecycle.
+        assert srv.connections == {}
+        srv.on_connect.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_auth_request_without_token_without_metrics(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The same rejection path when metrics are disabled."""
+        srv = ConcreteServer(require_auth=True, authenticator=MagicMock())
+        assert srv.metrics is None
+        srv.on_connect = AsyncMock()
+        captured: dict[str, Any] = {}
+
+        async def fake_serve(handler, host, port, ssl=None, **kwargs):
+            captured["handler"] = handler
+            return SimpleNamespace()
+
+        monkeypatch.setattr(_websockets_mock, "serve", fake_serve, raising=False)
+
+        await srv.start()
+
+        missing_token_ws = _FakeWebSocket(
+            recv_messages=[
+                WebSocketProtocol.encode(WebSocketProtocol.create_request("auth", {}))
+            ]
+        )
+        await captured["handler"](missing_token_ws)
+
+        error = WebSocketProtocol.decode(missing_token_ws.sent_messages[0])
+        assert error.error_code == "AUTH_FAILED"
+        assert missing_token_ws.closed == [(1008, "Authentication failed")]
+        assert srv.connections == {}
+        srv.on_connect.assert_not_called()
+
     @pytest.mark.asyncio
     async def test_handler_branches_without_metrics(self, monkeypatch: pytest.MonkeyPatch) -> None:
         captured: dict[str, Any] = {}

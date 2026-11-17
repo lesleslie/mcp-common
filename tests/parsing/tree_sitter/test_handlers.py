@@ -482,6 +482,40 @@ def complex_logic(items, enabled):
         assert relationships == []
         assert imports == []
 
+    def test_extract_from_node_does_not_recurse_into_unnamed_function(
+        self, handler: PythonHandler
+    ) -> None:
+        """An unreadable outer function must not pull symbols out of its body.
+
+        Every fake node in the test above has no children, so the recursion
+        loop never runs and the "no symbol means no recursion" guard is
+        executed but not observed. Here the outer function has no name field
+        (so it yields no symbol) while its block holds a nameable nested
+        function: if the guard were hoisted, the nested symbol would appear.
+        """
+        source = "def inner(): ..."
+        nested_name = _FakeNode("identifier", text="inner", start_byte=4, end_byte=9)
+        nested = _FakeNode(
+            "function_definition",
+            fields={"name": nested_name},
+            text="inner",
+            start_byte=4,
+            end_byte=9,
+        )
+        block = _FakeNode("block", children=[nested])
+        outer = _FakeNode("function_definition", children=[block])
+        root = _FakeNode("module", children=[outer])
+
+        symbols: list = []
+        relationships: list = []
+        imports: list = []
+
+        handler._extract_from_node(root, source, symbols, relationships, imports, None)
+
+        assert symbols == []
+        assert relationships == []
+        assert imports == []
+
     def test_private_extractors_cover_missing_name_and_double_quote_docstring(
         self,
         handler: PythonHandler,

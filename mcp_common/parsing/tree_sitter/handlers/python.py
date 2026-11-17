@@ -67,7 +67,7 @@ class PythonHandler:
 
         return symbols, relationships, imports
 
-    def _extract_from_node(  # noqa: C901  # noqa: C901
+    def _extract_from_node(
         self,
         node: tree_sitter.Node,
         source: str,
@@ -80,78 +80,136 @@ class PythonHandler:
         node_type = node.type
 
         if node_type == "function_definition":
-            symbol = self._extract_function(node, source, parent_context)
-            if symbol:
-                symbols.append(symbol)
-                # Continue into function body for nested definitions
-                for child in node.children:
-                    if child.type in ("block", "suite"):
-                        self._extract_from_node(
-                            child,
-                            source,
-                            symbols,
-                            relationships,
-                            imports,
-                            symbol.name,
-                        )
-
+            self._handle_function_definition(
+                node, source, symbols, relationships, imports, parent_context
+            )
         elif node_type == "class_definition":
-            symbol = self._extract_class(node, source, parent_context)
-            if symbol:
-                symbols.append(symbol)
-                # Extract inheritance relationships
-                self._extract_inheritance(node, source, symbol.name, relationships)
-                # Continue into class body
-                for child in node.children:
-                    if child.type == "block":
-                        self._extract_from_node(
-                            child,
-                            source,
-                            symbols,
-                            relationships,
-                            imports,
-                            symbol.name,
-                        )
-
+            self._handle_class_definition(
+                node, source, symbols, relationships, imports, parent_context
+            )
         elif node_type == "import_statement":
-            imp = self._extract_import(node, source)
-            if imp:
-                imports.append(imp)
-
+            self._handle_import(node, source, imports)
         elif node_type == "import_from_statement":
-            imp = self._extract_from_import(node, source)
-            if imp:
-                imports.append(imp)
-
+            self._handle_import_from(node, source, imports)
         elif node_type == "assignment":
-            symbol = self._extract_assignment(node, source, parent_context)
-            if symbol:
-                symbols.append(symbol)
-
+            self._handle_assignment(node, source, symbols, parent_context)
         elif node_type == "decorated_definition":
-            # Handle decorated functions/classes
-            for child in node.children:
-                if child.type in ("function_definition", "class_definition"):
-                    self._extract_from_node(
-                        child,
-                        source,
-                        symbols,
-                        relationships,
-                        imports,
-                        parent_context,
-                    )
-
+            self._handle_decorated_definition(
+                node, source, symbols, relationships, imports, parent_context
+            )
         else:
-            # Recurse into children
-            for child in node.children:
+            self._recurse_children(
+                node, source, symbols, relationships, imports, parent_context
+            )
+
+    def _handle_function_definition(
+        self,
+        node: tree_sitter.Node,
+        source: str,
+        symbols: list[SymbolInfo],
+        relationships: list[SymbolRelationship],
+        imports: list[ImportInfo],
+        parent_context: str | None,
+    ) -> None:
+        """Extract a function definition and recurse into its body."""
+        symbol = self._extract_function(node, source, parent_context)
+        if not symbol:
+            return
+        symbols.append(symbol)
+        # Continue into function body for nested definitions
+        for child in node.children:
+            if child.type in ("block", "suite"):
                 self._extract_from_node(
-                    child,
-                    source,
-                    symbols,
-                    relationships,
-                    imports,
-                    parent_context,
+                    child, source, symbols, relationships, imports, symbol.name
                 )
+
+    def _handle_class_definition(
+        self,
+        node: tree_sitter.Node,
+        source: str,
+        symbols: list[SymbolInfo],
+        relationships: list[SymbolRelationship],
+        imports: list[ImportInfo],
+        parent_context: str | None,
+    ) -> None:
+        """Extract a class definition, its inheritance, and its body."""
+        symbol = self._extract_class(node, source, parent_context)
+        if not symbol:
+            return
+        symbols.append(symbol)
+        # Extract inheritance relationships
+        self._extract_inheritance(node, source, symbol.name, relationships)
+        # Continue into class body
+        for child in node.children:
+            if child.type == "block":
+                self._extract_from_node(
+                    child, source, symbols, relationships, imports, symbol.name
+                )
+
+    def _handle_import(
+        self,
+        node: tree_sitter.Node,
+        source: str,
+        imports: list[ImportInfo],
+    ) -> None:
+        """Extract an ``import x`` statement."""
+        imp = self._extract_import(node, source)
+        if imp:
+            imports.append(imp)
+
+    def _handle_import_from(
+        self,
+        node: tree_sitter.Node,
+        source: str,
+        imports: list[ImportInfo],
+    ) -> None:
+        """Extract a ``from x import y`` statement."""
+        imp = self._extract_from_import(node, source)
+        if imp:
+            imports.append(imp)
+
+    def _handle_assignment(
+        self,
+        node: tree_sitter.Node,
+        source: str,
+        symbols: list[SymbolInfo],
+        parent_context: str | None,
+    ) -> None:
+        """Extract an assignment symbol."""
+        symbol = self._extract_assignment(node, source, parent_context)
+        if symbol:
+            symbols.append(symbol)
+
+    def _handle_decorated_definition(
+        self,
+        node: tree_sitter.Node,
+        source: str,
+        symbols: list[SymbolInfo],
+        relationships: list[SymbolRelationship],
+        imports: list[ImportInfo],
+        parent_context: str | None,
+    ) -> None:
+        """Recurse into the decorated function or class it wraps."""
+        for child in node.children:
+            if child.type in ("function_definition", "class_definition"):
+                self._extract_from_node(
+                    child, source, symbols, relationships, imports, parent_context
+                )
+
+    def _recurse_children(
+        self,
+        node: tree_sitter.Node,
+        source: str,
+        symbols: list[SymbolInfo],
+        relationships: list[SymbolRelationship],
+        imports: list[ImportInfo],
+        parent_context: str | None,
+    ) -> None:
+        """Recurse into every child of a node type with no dedicated handler."""
+        for child in node.children:
+            self._extract_from_node(
+                child, source, symbols, relationships, imports, parent_context
+            )
 
     def _extract_function(
         self,

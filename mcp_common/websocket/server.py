@@ -299,7 +299,7 @@ class WebSocketServer(ABC):
 
         return self.authenticator.authenticate_connection(token)
 
-    async def start(self) -> None:  # noqa: C901  # noqa: C901
+    async def start(self) -> None:
         """Start the WebSocket server."""
         if self.is_running:
             logger.warning(f"WebSocket server already running on {self.uri}")
@@ -311,154 +311,9 @@ class WebSocketServer(ABC):
         if self.enable_metrics and self.metrics:
             self.metrics.start_metrics_server(self.metrics_port)
 
-        async def handler(websocket: Any) -> None:  # noqa: C901  # noqa: C901
-            # Check connection limit
-            if len(self.connections) >= self.max_connections:
-                await websocket.close(1013, "Server at maximum capacity")
-                if self.metrics:
-                    self.metrics.on_connection_error("max_connections")
-                return
-
-            connection_id = str(uuid.uuid4())
-
-            # Handle authentication if required
-            if self.require_auth and self.authenticator:
-                try:
-                    # Receive first message which should contain auth token
-                    auth_message = await websocket.recv()
-                    auth_data = WebSocketProtocol.decode(auth_message)
-
-                    if (
-                        auth_data.type == MessageType.REQUEST
-                        and auth_data.event == "auth"
-                    ):
-                        # ``auth_data.data`` is typed as a generic dict; coerce
-                        # to ``str | None`` before passing to the authenticator
-                        # so we can raise a clear error for missing tokens
-                        # rather than letting ``None`` propagate downstream.
-                        raw_token: object = auth_data.data.get("token")
-                        if not isinstance(raw_token, str):
-                            error = WebSocketProtocol.create_error(
-                                error_code="AUTH_FAILED",
-                                error_message="Missing or malformed auth token",
-                                correlation_id=auth_data.correlation_id,
-                            )
-                            await websocket.send(WebSocketProtocol.encode(error))
-                            await websocket.close(1008, "Authentication failed")
-                            if self.metrics:
-                                self.metrics.on_connection_error("auth_missing")
-                            return
-                        token = raw_token
-                        user = self.authenticate_websocket(token)
-
-                        if user is None:
-                            # Send auth error and close
-                            error = WebSocketProtocol.create_error(
-                                error_code="AUTH_FAILED",
-                                error_message="Invalid or expired token",
-                                correlation_id=auth_data.correlation_id,
-                            )
-                            await websocket.send(WebSocketProtocol.encode(error))
-                            await websocket.close(1008, "Authentication failed")
-                            if self.metrics:
-                                self.metrics.on_connection_error("auth_failed")
-                            return
-
-                        # Store user on websocket object
-                        websocket.user = user
-                        logger.info(
-                            f"Authenticated connection {connection_id} "
-                            f"for user {user.get('user_id')}"
-                        )
-
-                        # Send auth success
-                        response = WebSocketProtocol.create_response(
-                            auth_data,
-                            {"status": "authenticated", "user_id": user.get("user_id")},
-                        )
-                        await websocket.send(WebSocketProtocol.encode(response))
-                    else:
-                        # First message must be auth
-                        error = WebSocketProtocol.create_error(
-                            error_code="AUTH_REQUIRED",
-                            error_message="Authentication required",
-                        )
-                        await websocket.send(WebSocketProtocol.encode(error))
-                        await websocket.close(1008, "Authentication required")
-                        if self.metrics:
-                            self.metrics.on_connection_error("auth_required")
-                        return
-
-                except (
-                    OSError,
-                    ValueError,
-                    TypeError,
-                    KeyError,
-                    ConnectionError,
-                    RuntimeError,
-                ) as e:
-                    logger.error(f"Authentication error: {e}")
-                    await websocket.close(1011, "Authentication error")
-                    if self.metrics:
-                        self.metrics.on_connection_error("auth_error")
-                    return
-
-            try:
-                # Record connection metrics
-                if self.metrics:
-                    self.metrics.on_connect(connection_id)
-
-                await self.on_connect(websocket, connection_id)
-                self.connections[connection_id] = websocket
-
-                # Message loop
-                async for message in websocket:
-                    # Rate limiting check could go here
-                    start_time = time.time()
-                    try:
-                        decoded = WebSocketProtocol.decode(message)
-
-                        # Record received message metric
-                        if self.metrics:
-                            self.metrics.on_message_received(str(decoded.type))
-
-                        await self.on_message(websocket, decoded)
-
-                        # Record latency
-                        if self.metrics:
-                            self.metrics.observe_latency(
-                                str(decoded.type), time.time() - start_time
-                            )
-                    except (
-                        ValueError,
-                        TypeError,
-                        KeyError,
-                        UnicodeDecodeError,
-                        RuntimeError,
-                    ) as e:
-                        logger.error(f"Error decoding message: {e}")
-                        error_msg = WebSocketProtocol.create_error(
-                            error_code="DECODE_ERROR", error_message=str(e)
-                        )
-                        await websocket.send(WebSocketProtocol.encode(error_msg))
-
-                        if self.metrics:
-                            self.metrics.on_message_error("decode_error")
-
-            except websockets.exceptions.ConnectionClosed:
-                logger.info(f"Connection {connection_id} closed")
-            finally:
-                await self.on_disconnect(websocket, connection_id)
-                if connection_id in self.connections:
-                    del self.connections[connection_id]
-
-                # Record disconnection metrics
-                if self.metrics:
-                    self.metrics.on_disconnect(connection_id)
-
         # Start server with or without SSL
         self.server = await websockets.serve(
-            handler,
+            self._handle_connection,
             self.host,
             self.port,
             ssl=self.ssl_context,
@@ -471,6 +326,159 @@ class WebSocketServer(ABC):
             f"WebSocket server listening on {self.uri} "
             f"({tls_mode}, {len(self.connections)} connections)"
         )
+
+    async def _handle_connection(self, websocket: Any) -> None:
+        """Serve one client connection from accept through disconnect."""
+        # Check connection limit
+        if len(self.connections) >= self.max_connections:
+            await websocket.close(1013, "Server at maximum capacity")
+            if self.metrics:
+                self.metrics.on_connection_error("max_connections")
+            return
+
+        connection_id = str(uuid.uuid4())
+
+        # Handle authentication if required
+        if self.require_auth and self.authenticator:
+            authorized = await self._authenticate_connection(websocket, connection_id)
+            if not authorized:
+                return
+
+        try:
+            # Record connection metrics
+            if self.metrics:
+                self.metrics.on_connect(connection_id)
+
+            await self.on_connect(websocket, connection_id)
+            self.connections[connection_id] = websocket
+
+            await self._message_loop(websocket)
+        except websockets.exceptions.ConnectionClosed:
+            logger.info(f"Connection {connection_id} closed")
+        finally:
+            await self.on_disconnect(websocket, connection_id)
+            if connection_id in self.connections:
+                del self.connections[connection_id]
+
+            # Record disconnection metrics
+            if self.metrics:
+                self.metrics.on_disconnect(connection_id)
+
+    async def _authenticate_connection(
+        self, websocket: Any, connection_id: str
+    ) -> bool:
+        """Run the JWT handshake; return True when the connection is authorized."""
+        try:
+            # Receive first message which should contain auth token
+            auth_message = await websocket.recv()
+            auth_data = WebSocketProtocol.decode(auth_message)
+
+            if auth_data.type == MessageType.REQUEST and auth_data.event == "auth":
+                # ``auth_data.data`` is typed as a generic dict; coerce
+                # to ``str | None`` before passing to the authenticator
+                # so we can raise a clear error for missing tokens
+                # rather than letting ``None`` propagate downstream.
+                raw_token: object = auth_data.data.get("token")
+                if not isinstance(raw_token, str):
+                    error = WebSocketProtocol.create_error(
+                        error_code="AUTH_FAILED",
+                        error_message="Missing or malformed auth token",
+                        correlation_id=auth_data.correlation_id,
+                    )
+                    await websocket.send(WebSocketProtocol.encode(error))
+                    await websocket.close(1008, "Authentication failed")
+                    if self.metrics:
+                        self.metrics.on_connection_error("auth_missing")
+                    return False
+
+                user = self.authenticate_websocket(raw_token)
+                if user is None:
+                    # Send auth error and close
+                    error = WebSocketProtocol.create_error(
+                        error_code="AUTH_FAILED",
+                        error_message="Invalid or expired token",
+                        correlation_id=auth_data.correlation_id,
+                    )
+                    await websocket.send(WebSocketProtocol.encode(error))
+                    await websocket.close(1008, "Authentication failed")
+                    if self.metrics:
+                        self.metrics.on_connection_error("auth_failed")
+                    return False
+
+                # Store user on websocket object
+                websocket.user = user
+                logger.info(
+                    f"Authenticated connection {connection_id} "
+                    f"for user {user.get('user_id')}"
+                )
+
+                # Send auth success
+                response = WebSocketProtocol.create_response(
+                    auth_data,
+                    {"status": "authenticated", "user_id": user.get("user_id")},
+                )
+                await websocket.send(WebSocketProtocol.encode(response))
+                return True
+
+            # First message must be auth
+            error = WebSocketProtocol.create_error(
+                error_code="AUTH_REQUIRED",
+                error_message="Authentication required",
+            )
+            await websocket.send(WebSocketProtocol.encode(error))
+            await websocket.close(1008, "Authentication required")
+            if self.metrics:
+                self.metrics.on_connection_error("auth_required")
+            return False
+
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            ConnectionError,
+            RuntimeError,
+        ) as e:
+            logger.error(f"Authentication error: {e}")
+            await websocket.close(1011, "Authentication error")
+            if self.metrics:
+                self.metrics.on_connection_error("auth_error")
+            return False
+
+    async def _message_loop(self, websocket: Any) -> None:
+        """Read and dispatch messages until the peer closes the connection."""
+        async for message in websocket:
+            # Rate limiting check could go here
+            start_time = time.time()
+            try:
+                decoded = WebSocketProtocol.decode(message)
+
+                # Record received message metric
+                if self.metrics:
+                    self.metrics.on_message_received(str(decoded.type))
+
+                await self.on_message(websocket, decoded)
+
+                # Record latency
+                if self.metrics:
+                    self.metrics.observe_latency(
+                        str(decoded.type), time.time() - start_time
+                    )
+            except (
+                ValueError,
+                TypeError,
+                KeyError,
+                UnicodeDecodeError,
+                RuntimeError,
+            ) as e:
+                logger.error(f"Error decoding message: {e}")
+                error_msg = WebSocketProtocol.create_error(
+                    error_code="DECODE_ERROR", error_message=str(e)
+                )
+                await websocket.send(WebSocketProtocol.encode(error_msg))
+
+                if self.metrics:
+                    self.metrics.on_message_error("decode_error")
 
     async def stop(self) -> None:
         """Stop the WebSocket server."""

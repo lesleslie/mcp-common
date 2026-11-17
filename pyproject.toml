@@ -272,6 +272,15 @@ omit = [
     "mcp_common/baseline_tools.py",
     "mcp_common/contracts.py",
     "mcp_common/bootstrap.py",
+    # Tree-sitter handlers: the grammars are an optional install (the
+    # `treesitter` dependency group, which `uv sync --group dev` does NOT
+    # pull in), so the package is omitted from the denominator rather than
+    # reported as near-zero. It is not untested --
+    # tests/parsing/tree_sitter/test_handlers.py covers it -- but that module
+    # calls pytest.importorskip("tree_sitter"), so it skips silently unless
+    # the group is installed. Use
+    # `uv sync --group dev --group treesitter` to exercise it. The overall
+    # coverage figure therefore says nothing about this package.
     "mcp_common/parsing/tree_sitter/*",
     "mcp_common/schemas/*",
 ]
