@@ -732,6 +732,47 @@ pytest tests/test_http_adapter.py -v
 pytest tests/integration/ -v
 ```
 
+### Mermaid diagram validation
+
+`tests/test_mermaid_renders.py` renders every `mermaid` block in this repo's
+markdown and fails on a diagram that will not parse. The guard needs three
+things:
+
+| Requirement | Why | How to install |
+|---|---|---|
+| `node` on `PATH` | runs the renderer | `brew install node` |
+| `mermaid-cli` | provides `mermaid.core.mjs` | `brew install mermaid-cli` |
+| `jsdom` | provides the DOM the renderer needs | `npm install` in the repo root |
+
+`npm install` writes `node_modules/`, which is gitignored, so a fresh clone
+and every git worktree start without it.
+
+**Guard policy.** The repository decides how strict the guard is, in
+`pyproject.toml`:
+
+```toml
+[tool.mermaid_guard]
+policy = "optional"   # or "required"
+```
+
+- `optional` - the guard skips when the toolchain is absent, so a contributor
+  without Node can still run the suite. The diagrams are simply unchecked on
+  that machine.
+- `required` - the guard fails when the toolchain is absent. Use this where the
+  diagrams have to be checked, such as CI.
+
+`MCP_COMMON_REQUIRE_MERMAID=1` can only tighten the policy: it makes the guard
+required whatever the repository says. No environment value makes a
+repo-required guard optional, and an unrecognised value is a configuration
+error rather than a silent opt-out.
+
+If `jsdom` lives somewhere other than `node_modules/jsdom/lib/api.js`, point
+the guard at it:
+
+```bash
+export MCP_COMMON_JSDOM=/absolute/path/to/jsdom/lib/api.js
+```
+
 ### Code Quality
 
 ```bash
