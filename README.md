@@ -742,14 +742,17 @@ things:
 |---|---|---|
 | `node` on `PATH` | runs the renderer | `brew install node` |
 | `mermaid-cli` | provides `mermaid.core.mjs` | `brew install mermaid-cli` |
-| `jsdom` | provides the DOM the renderer needs | `npm install -g jsdom` |
+| `jsdom` | provides the DOM the renderer needs | `npm ci --ignore-scripts` |
 
-`jsdom` is installed **machine-wide** on purpose. The repo-local
-`node_modules/jsdom/` is gitignored, so a fresh clone and every git worktree
-start without it -- and the quality gate runs inside a fresh git worktree.
-A global install resolves from the checkout and the worktree alike, so the
-guard checks the diagrams in both. `npm install` in the repo root still
-works, and pins jsdom through `package-lock.json`.
+`jsdom` is installed with `npm ci --ignore-scripts`, which reproduces
+exactly the tree `package-lock.json` pins. The guard executes jsdom as
+code, so it refuses any other copy: a global install carries no npm
+install record and therefore cannot be verified.
+
+`node_modules/` is gitignored, so a fresh clone and every git worktree
+start without it. Provision a checkout with `npm ci --ignore-scripts`
+alongside `uv sync --frozen --all-groups`; until then the guard fails
+loudly with the command to run, rather than silently skipping.
 
 **Guard policy.** The repository decides how strict the guard is, in
 `pyproject.toml`:
@@ -772,8 +775,8 @@ required whatever the repository says. No environment value makes a
 repo-required guard optional, and an unrecognised value is a configuration
 error rather than a silent opt-out.
 
-If `jsdom` lives somewhere other than the global npm prefix or
-`node_modules/jsdom/lib/api.js`, point the guard at it:
+If `jsdom` lives in another checkout, point the guard at it. The path is
+still verified against the lockfile beside the install it names:
 
 ```bash
 export MCP_COMMON_JSDOM=/absolute/path/to/jsdom/lib/api.js
