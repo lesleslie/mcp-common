@@ -33,7 +33,7 @@ import pytest
 
 from mcp_common.tools.mermaid_validator import renderer
 from mcp_common.tools.mermaid_validator.renderer import (
-    MermaidToolchainUnavailable,
+    MermaidToolchainUnavailableError,
     extract_mermaid_blocks,
     find_broken_mermaid_blocks,
 )
@@ -114,7 +114,7 @@ def _run_mermaid_guard(root: Path, policy: str) -> None:
     """
     try:
         errors = find_broken_mermaid_blocks(root=root)
-    except MermaidToolchainUnavailable as exc:
+    except MermaidToolchainUnavailableError as exc:
         if policy == REQUIRED:
             pytest.fail(f"mermaid validator required but unavailable: {exc}")
         pytest.skip(f"mermaid validator unavailable: {exc}")
@@ -148,14 +148,14 @@ class TestToolchainUnavailable:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(renderer, "_locate_jsdom", lambda: None)
-        with pytest.raises(MermaidToolchainUnavailable, match="jsdom"):
+        with pytest.raises(MermaidToolchainUnavailableError, match="jsdom"):
             renderer.validate_mermaid_blocks([self._block()])
 
     def test_missing_mermaid_core_is_toolchain_unavailable(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(renderer, "_locate_mermaid_core", lambda: None)
-        with pytest.raises(MermaidToolchainUnavailable, match="mermaid"):
+        with pytest.raises(MermaidToolchainUnavailableError, match="mermaid"):
             renderer.validate_mermaid_blocks([self._block()])
 
     def test_missing_node_is_toolchain_unavailable(
@@ -168,14 +168,16 @@ class TestToolchainUnavailable:
             raise FileNotFoundError("node")
 
         monkeypatch.setattr(subprocess, "run", _no_node)
-        with pytest.raises(MermaidToolchainUnavailable, match="node is not on PATH"):
+        with pytest.raises(
+            MermaidToolchainUnavailableError, match="node is not on PATH"
+        ):
             renderer.validate_mermaid_blocks([self._block()])
 
     def test_guard_skips_when_the_policy_is_optional(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def _unavailable(root=None, paths=None):
-            raise MermaidToolchainUnavailable("jsdom not found")
+            raise MermaidToolchainUnavailableError("jsdom not found")
 
         monkeypatch.setattr(
             sys.modules[__name__], "find_broken_mermaid_blocks", _unavailable
@@ -187,7 +189,7 @@ class TestToolchainUnavailable:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def _unavailable(root=None, paths=None):
-            raise MermaidToolchainUnavailable("jsdom not found")
+            raise MermaidToolchainUnavailableError("jsdom not found")
 
         monkeypatch.setattr(
             sys.modules[__name__], "find_broken_mermaid_blocks", _unavailable
@@ -229,9 +231,7 @@ class TestGuardPolicy:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setenv("MCP_COMMON_REQUIRE_MERMAID", "0")
-        monkeypatch.setattr(
-            sys.modules[__name__], "_repo_policy", lambda: REQUIRED
-        )
+        monkeypatch.setattr(sys.modules[__name__], "_repo_policy", lambda: REQUIRED)
         assert _effective_policy() == REQUIRED
 
     def test_unrecognised_environment_value_is_a_configuration_error(

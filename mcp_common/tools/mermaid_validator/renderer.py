@@ -13,7 +13,7 @@ from rich.console import Console
 console = Console()
 
 
-class MermaidToolchainUnavailable(RuntimeError):
+class MermaidToolchainUnavailableError(RuntimeError):
     """The mermaid toolchain is not installed, so no diagram can be checked.
 
     Raised when mermaid-cli, jsdom, or node itself cannot be found. This is
@@ -233,7 +233,7 @@ def validate_mermaid_blocks(
 
     mermaid_core = _locate_mermaid_core()
     if not mermaid_core:
-        raise MermaidToolchainUnavailable(
+        raise MermaidToolchainUnavailableError(
             "could not find mermaid/dist/mermaid.core.mjs; install "
             "@mermaid-js/mermaid-cli (e.g. `brew install mermaid-cli`) "
             "or set a path that exposes mmdc on PATH"
@@ -241,7 +241,7 @@ def validate_mermaid_blocks(
 
     jsdom = _locate_jsdom()
     if not jsdom:
-        raise MermaidToolchainUnavailable(
+        raise MermaidToolchainUnavailableError(
             "could not find jsdom at node_modules/jsdom/lib/api.js; "
             "run `npm install` in the mcp-common repo to install the "
             "wave-11 dev dep, or set MCP_COMMON_JSDOM to its absolute path"
@@ -261,7 +261,7 @@ def validate_mermaid_blocks(
             check=False,
         )
     except FileNotFoundError as e:
-        raise MermaidToolchainUnavailable(
+        raise MermaidToolchainUnavailableError(
             "node is not on PATH; install Node.js to run the mermaid CI guard"
         ) from e
     except subprocess.TimeoutExpired as e:
