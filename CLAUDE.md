@@ -210,9 +210,9 @@ settings (`LLMSettings` / `ProviderConfig`), and the types — now ships from
 *published* crackerjack wheel imports `mcp_common.llm`, so:
 
 1. oneiric publishes the version carrying the moved code;
-2. crackerjack publishes a version that imports `oneiric.adapters.llm`;
-3. session-buddy and mahavishnu publish;
-4. **only then** does mcp-common publish.
+1. crackerjack publishes a version that imports `oneiric.adapters.llm`;
+1. session-buddy and mahavishnu publish;
+1. **only then** does mcp-common publish.
 
 Two consequences an operator will hit locally:
 

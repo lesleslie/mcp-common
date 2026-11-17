@@ -1,3 +1,38 @@
+## [0.37.0] - 2026-11-17
+
+### Changed
+
+- Chore/delete-hailuo-adapter -> main
+- Chore/delete-prompting-adapter -> main
+- Docs/mermaid-toolchain-setup -> main
+- Feature/move-llm-to-oneiric -> main
+- Fix/dedupe-default-stores -> main
+- Fix/mermaid-exception-name -> main
+- Fix/mermaid-guard-policy -> main
+- Fix/mermaid-toolchain-skip -> main
+- Fix/perf-test-cold-key -> main
+- Fix/pyscn-complexity -> main
+- Fix/require-auth-fail-closed -> main
+
+### Fixed
+
+- changelog: Stop the release audit failing on a relocated symbol
+- lint: Rename stale ty ignore rules to their current names
+- mcp-common: Convert blanket type-ignores to specific ty rules
+- release: Make the version stamper atomic and interpreter-agnostic
+- release: Make the version stamper's --stage flag real
+
+### Internal
+
+- coverage: Refresh the ratchet's staleness metadata
+- coverage: Round the ratchet floor down to a whole point
+- docs: Make the plan-index script a wrapper over the one renderer
+- Drop mypy configuration in favour of ty
+- mcp-common: Remove bracketed mypy ignore directives
+- pytest: Name the async fixture loop scope
+- Re-point the ratchet at the live coverage measurement
+- release: Stamp the README version and add the stamper that keeps it
+
 ## [Unreleased]
 
 ### Added
