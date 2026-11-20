@@ -5,7 +5,7 @@ role: reference
 kind: migration-guide
 date: 2026-09-26
 last_reviewed: 2026-09-26
-superseded_by: null
+superseded_by:
 topic: mcp-launcher-migration
 ---
 
@@ -255,7 +255,7 @@ curl -fsS http://127.0.0.1:8681/health | python -m json.tool
 # expect HTTP 200, body contains "launcher": "mcp_common.server.launcher@<version>"
 ```
 
-The `_build_warm_feeds()` helper is deleted outright — its only legitimate consumer was the `settings` feed, which the launcher now warms via `warm_settings_feed()`. Pre-warming `context`/`progress` with `entities_count=0` was a workaround for the 503-on-empty-feed cycle that the launcher fix avoids (see [[feedback-oneiric-mcp-health-feed-warmup]]).
+The `_build_warm_feeds()` helper is deleted outright — its only legitimate consumer was the `settings` feed, which the launcher now warms via `warm_settings_feed()`. Pre-warming `context`/`progress` with `entities_count=0` was a workaround for the 503-on-empty-feed cycle that the launcher fix avoids (see \[[feedback-oneiric-mcp-health-feed-warmup]\]).
 
 ### Example 2: vishnu (mahavishnu) (secrets only — no settings warm)
 
@@ -642,29 +642,37 @@ curl -fsS http://127.0.0.1:8676/health | python -m json.tool | grep launcher
 For a maintainer migrating a repo's MCP launch script to `mcp_common.server.launcher.launch()`:
 
 1. **Read the current launch script.** Identify what it does inline: secrets loading, transport selection, uvicorn grace, feed warming, mode dispatch, processor wiring. Each of these is something the launcher (or `build_server`'s closure) should now own.
+
 2. **Find the `build_server` callable in the current code.** For most components it's a function like `create_app`, `build_mcp_server`, `build_mahavishnu_mcp_app`. For atypical paths, the callable is whatever the existing code calls right before `app.run_async(...)`.
+
 3. **Write the new wrapper** — 5 to 25 LOC, structured as:
+
    - a closure factory (or a plain function) that pre-binds config/auth/processor and returns the FastMCP instance;
    - `main()` that calls `await launch(build_server=..., component_name=..., ...)`.
+
 4. **Update the launchd plist `ProgramArguments`** if the entry script changed path or invocation shape. Keep `--foreground` semantics where the existing plist supervised the wrapper directly.
+
 5. **Delete the inline secrets parser** if the old wrapper had one — `mcp_common.server.launcher.load_secrets()` covers it (Task 1.1).
-6. **Pre-warm every consumer-shaped feed** with `feed.record_success(entities_count=0)` so each feed starts at `cycles_total=1, healthy=true`. **Do NOT** leave `context`/`progress` cold — `aggregate_health()` (per-feed `is_healthy()` returns False when `cycles_total == 0`) returns 503 if ANY feed is cold, which cascades into `launch_with_healthcheck.sh` killing the process and launchd `KeepAlive.Crashed=true` restart-loops. The "ready to serve" baseline is overwritten by the first `record_success(N)` from a real tool call. See [[feedback-oneiric-mcp-health-feed-warmup]] for the original postmortem. REQ-004 governs `/health` public access; pre-warm scope is orthogonal.
+
+6. **Pre-warm every consumer-shaped feed** with `feed.record_success(entities_count=0)` so each feed starts at `cycles_total=1, healthy=true`. **Do NOT** leave `context`/`progress` cold — `aggregate_health()` (per-feed `is_healthy()` returns False when `cycles_total == 0`) returns 503 if ANY feed is cold, which cascades into `launch_with_healthcheck.sh` killing the process and launchd `KeepAlive.Crashed=true` restart-loops. The "ready to serve" baseline is overwritten by the first `record_success(N)` from a real tool call. See \[[feedback-oneiric-mcp-health-feed-warmup]\] for the original postmortem. REQ-004 governs `/health` public access; pre-warm scope is orthogonal.
+
 7. **Smoke-test the migration**:
 
-    ```bash
-    launchctl unload ~/Library/LaunchAgents/com.mcp.<component>.plist 2>/dev/null
-    launchctl load ~/Library/LaunchAgents/com.mcp.<component>.plist
-    sleep 2
-    curl -fsS http://127.0.0.1:<port>/health | python -m json.tool | grep launcher
-    # expect: HTTP 200, body contains "launcher": "mcp_common.server.launcher@<version>"
-    ```
+   ```bash
+   launchctl unload ~/Library/LaunchAgents/com.mcp.<component>.plist 2>/dev/null
+   launchctl load ~/Library/LaunchAgents/com.mcp.<component>.plist
+   sleep 2
+   curl -fsS http://127.0.0.1:<port>/health | python -m json.tool | grep launcher
+   # expect: HTTP 200, body contains "launcher": "mcp_common.server.launcher@<version>"
+   ```
 
 8. **Verify the Backward Compatibility Test Matrix row stays green** (per REQ-013): public CLI commands + launchd plist `ProgramArguments` + smoke test must all match the pre-migration matrix entry.
-9. **Confirm `pyproject.toml` version is unchanged.** Per [[feedback-mcp-common-version-bump-is-user]], mcp-common version bumps are user-owned via `crackerjack run -p minor`. Do not bump in the migration commit.
+
+9. **Confirm `pyproject.toml` version is unchanged.** Per \[[feedback-mcp-common-version-bump-is-user]\], mcp-common version bumps are user-owned via `crackerjack run -p minor`. Do not bump in the migration commit.
 
 ## Cross-cutting pitfalls (Traps)
 
-The launcher cookbook's Examples above were authored against a planning draft and the verified surface in mcp-common 0.28.0; the nine original Phase-4a/4b traps (A–I) are catalogued in [[feedback-mcp-launcher-cookbook-gaps-2026-09-26]]. Three additional traps surfaced during the Phase-4 / Phase-2.5a rollout and are listed here as **J**, **K**, and the **G clarification**. Each entry follows the same code-first, fix-it-in-the-snippet style as the in-line trap callouts in the Examples above.
+The launcher cookbook's Examples above were authored against a planning draft and the verified surface in mcp-common 0.28.0; the nine original Phase-4a/4b traps (A–I) are catalogued in \[[feedback-mcp-launcher-cookbook-gaps-2026-09-26]\]. Three additional traps surfaced during the Phase-4 / Phase-2.5a rollout and are listed here as **J**, **K**, and the **G clarification**. Each entry follows the same code-first, fix-it-in-the-snippet style as the in-line trap callouts in the Examples above.
 
 ### Trap J — `Path("~/...")` is not expanded by `.exists()` / `.read_text()` (silent secrets no-op)
 
@@ -839,14 +847,14 @@ templates should each have this block prepended. Patch those lines.
 | `curl /health` returns **200 but no `"launcher"` field** | The component's existing `/health` handler doesn't emit the field (REQ-005 is consumer-side, not launcher-side) | **PATCH the existing handler** — every consumer already has a `/health` route; do NOT register a duplicate `@app.custom_route("/health", ...)`. Add one line inside the existing handler: `body["launcher"] = f"mcp_common.server.launcher@{mcp_common.__version__}"` (with `import mcp_common` at the top). For NEW components without an existing `/health`, use the `@app.custom_route("/health", methods=["GET"])` shape from `scripts/launch_smoke.py`. |
 | `TypeError: TransportMixin.run_stdio_async() got an unexpected keyword argument 'host'` | The `build_server` closure returned a server that lacks `run_async(transport=...)`, or the launcher was bypassed | Verify the wrapper's `main()` calls `launch(...)`. If migrating in stages, ensure no legacy `app.run(...)` / `app.run_async(host=, port=)` site survives. |
 | Server boot loops every KeepAlive cycle in launchd | Stale `os.execvp` chain (Example 2 old shape) replaced by direct `launch()` but launchd still restarts on non-zero exit | Confirm the wrapper returns 0 on cooperative shutdown; don't bypass the launcher's signal handling. |
-| `RuntimeError: schedule_task requires a processor; none supplied.` on first boot | Component forgot to bind a processor / WorkflowBridge inside `build_server` (per [[feedback-oneiric-cli-mcp-loader-gap]]) | Check the closure: `_build_processor()` must be called and the processor must be passed to the FastMCP factory. |
+| `RuntimeError: schedule_task requires a processor; none supplied.` on first boot | Component forgot to bind a processor / WorkflowBridge inside `build_server` (per \[[feedback-oneiric-cli-mcp-loader-gap]\]) | Check the closure: `_build_processor()` must be called and the processor must be passed to the FastMCP factory. |
 | `/health=200` immediately, then **503** ~30s later after first tool call | Pre-warmed feed was overwritten by a tool that records `record_success(entities_count=0)`, returning `WARMING_UP_EMPTY_FEED` predicate | Tool writes should populate `entities_count > 0` on success. Bug is in the tool, not the launcher. |
 | `curl /health` **200** but the `checks.context`/`progress` feeds are unhealthy | This is correct. `context` and `progress` populate via `tools/list` followed by the first tool call. | Wait a few seconds; run any tool via `tools/call`; re-curl `/health`. |
 | MCP client (e.g. Claude Code) shows different protocol state after migration | `transport="streamable-http"` vs `transport="http"` is a silent wire-protocol flip (Trap D). ak/cj/sb previously used `transport="streamable-http"`; the launcher normalizes to `transport="http"` per REQ-007, which may not produce the same `StreamableHTTPSessionManager` wire protocol clients currently tolerate. | `curl /health=200` is **necessary but not sufficient** — smoke-test against a real MCP client (`claude code mcp add ...`) BEFORE merging. Document expected vs actual tool/call behavior. If `streamable-http` semantics are required, extend `mcp_common.server.launcher.launch()` with a `transport: str = "http"` kwarg (deferred to a future plan unless multiple consumers need it). |
 | After migration, `/health` returns **200 even when degraded** | You replaced the consumer's existing custom `/health` (e.g. crackerjack's 503-on-degraded contract) with the mcp-common helper `register_http_health_route`, which returns 200 unconditionally (Trap E, verified at `mcp_common/health/__init__.py:899-908`). | **Do NOT replace a custom `/health` route with `register_http_health_route` if the consumer has a non-default contract.** Restore the previous custom route and PATCH it (don't replace it) to include the `launcher` field per REQ-005. Document the wire contract change if the 503-on-degraded semantics are intentionally being dropped. |
 | Tests now fail with unexpectedly-set env vars | Launcher loads `~/.config/secrets.env` via `setdefault` (Trap F). The merge is additive — no regression for env vars already set — but test fixtures in cj/sb (which previously had no `secrets.env`) may assume absence of certain vars. | The launcher behavior is correct; fix the test. If a test fixture assumes a var is unset, set it explicitly in the test's own setup (e.g. `monkeypatch.delenv("KEY", raising=False)` or pre-clean in conftest). Don't bypass the launcher's `secrets_path` for the entire test suite. |
 | Migration smoke test times out, `curl` shows connection refused after `sleep 3` | Complex components (vishnu-class: MahavishnuApp + FastMCPServer + Akosha round-trips) need **3+ minutes cold boot** (Trap H, verified at `mahavishnu.mcp.bootstrap.py:268-291`). The cookbook's `sleep 3` smoke-test pause is wrong for cold boot. | Plist `launch_with_healthcheck.sh --timeout 180` is **load-bearing** — keep it in the plist's `ProgramArguments`. Smoke-test scripts must `sleep 180+` for vishnu-class components on cold boot, not `sleep 3`. Simpler components (cj, sb, ak) cold-boot in seconds and `sleep 5` is fine. |
-| Launcher import fails: `ModuleNotFoundError: mcp_common.server.launcher` | mcp-common is below 0.28.0, or installed in a different venv | `pip show mcp-common` in the active venv. Per [[feedback-mcp-common-version-bump-is-user]], coordinate the bump with the user. |
+| Launcher import fails: `ModuleNotFoundError: mcp_common.server.launcher` | mcp-common is below 0.28.0, or installed in a different venv | `pip show mcp-common` in the active venv. Per \[[feedback-mcp-common-version-bump-is-user]\], coordinate the bump with the user. |
 | SIGTERM takes >60s to exit (after the migration) | A caller is still setting its own `uvicorn_config` or the FastMCP instance has its own handler | The launcher is the only place that pins `timeout_graceful_shutdown=30` (REQ-007). Search the closure for stray `uvicorn_config=` overrides. |
 | Vanilla FastMCP/uvicorn exits with `returncode=-15` on SIGTERM, NOT `0` (discovered 2026-09-26 during REQ-014 smoke) | uvicorn completes graceful shutdown ("Application shutdown complete") but the Python process inherits the OS-level SIGTERM default disposition (returncode 128 + 15) | Install an explicit handler in the wrapper so REQ-014 holds for real-FastMCP migrations, not just the stub: `signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))` BEFORE `launch(...)`. launchd `KeepAlive.SuccessfulExit=false` is the standard plist setting, so the -15 exit doesn't trigger a restart loop, but incident-response scripts key on returncode=0 to distinguish clean shutdowns from signals. **For exit-during-lifespan-teardown cases** (the SIGTERM lands while FastMCP / uvicorn is unwinding its own `__aexit__` / lifespan chain), prefer `os._exit(0)` over `sys.exit(0)` — `sys.exit` raises `SystemExit`, which propagates through the asyncio loop and can chain-exception on `finally` blocks that are themselves part of the shutdown chain. `mcp_common.cli.signals.SignalHandler._handle_shutdown` (`mcp_common/cli/signals.py:53-97`) uses `os._exit(0)` for exactly this reason. |
 
@@ -861,10 +869,10 @@ If a migration must be reverted:
 
 ## See also
 
-- [[feedback-oneiric-cli-mcp-loader-gap]] — the bug oneiric's `mcp_start` originally had with missing `WorkflowTaskProcessor` wiring (dormant; fixed by REQ-009 in plan Phase 2.5c).
-- [[feedback-oneiric-mcp-health-feed-warmup]] — the 503-on-`cycles_total==0`-after-warm pattern that drove the original "pre-warm `settings` only" design. REQ-004 governs `/health` public access; pre-warm scope is orthogonal. The corrected wrapper pre-warms EVERY feed with `entities_count=0`, providing a "ready to serve" baseline that tool calls then overwrite.
-- [[feedback-mcp-common-version-bump-is-user]] — version bumps + PyPI publish are user-owned; this plan and cookbook document migration shape only.
-- [[feedback-mcp-launcher-cookbook-gaps-2026-09-26]] — the 9 cross-cutting traps (A-I) surfaced by Phase 4a/4b discovery investigations. Read this before treating any Example below as ground truth.
+- \[[feedback-oneiric-cli-mcp-loader-gap]\] — the bug oneiric's `mcp_start` originally had with missing `WorkflowTaskProcessor` wiring (dormant; fixed by REQ-009 in plan Phase 2.5c).
+- \[[feedback-oneiric-mcp-health-feed-warmup]\] — the 503-on-`cycles_total==0`-after-warm pattern that drove the original "pre-warm `settings` only" design. REQ-004 governs `/health` public access; pre-warm scope is orthogonal. The corrected wrapper pre-warms EVERY feed with `entities_count=0`, providing a "ready to serve" baseline that tool calls then overwrite.
+- \[[feedback-mcp-common-version-bump-is-user]\] — version bumps + PyPI publish are user-owned; this plan and cookbook document migration shape only.
+- \[[feedback-mcp-launcher-cookbook-gaps-2026-09-26]\] — the 9 cross-cutting traps (A-I) surfaced by Phase 4a/4b discovery investigations. Read this before treating any Example below as ground truth.
 - `docs/plans/2026-09-26-mcp-launcher-standardization.md` in mahavishnu — the parent plan; cross-references REQ-001..016 throughout this cookbook.
 - `mcp_common/server/launcher.py` — the helper itself (~150 LOC after tests).
 - `tests/server/test_launcher.py` — TDD test coverage for each helper (29 tests).

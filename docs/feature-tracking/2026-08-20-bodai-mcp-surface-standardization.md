@@ -15,10 +15,12 @@ Every Bodai core MCP server exposes the same baseline tool surface so
 clients performing tool discovery across the ecosystem see a uniform
 shape. The 4-tool baseline is::
 
-    - discover_tools
-    - get_liveness
-    - get_readiness
-    - health_check_all
+```
+- discover_tools
+- get_liveness
+- get_readiness
+- health_check_all
+```
 
 Session-Buddy shipped a different surface (one-off `ping`, `server_info`
 banner) so cross-server tooling (bodai-radar, ecosystem-awareness,

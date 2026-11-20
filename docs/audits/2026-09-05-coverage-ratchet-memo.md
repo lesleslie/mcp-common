@@ -177,7 +177,7 @@ Achieving 100% coverage requires either:
 
 1. **Mock all optional dependencies** — heavy ongoing maintenance burden
    as deps change; not recommended.
-1. **Remove the optional-dep adapter modules** — breaks any consumer
+2. **Remove the optional-dep adapter modules** — breaks any consumer
    who imports them. Explicit tradeoff.
 
 100% remains the documented target but is not on the near-term path.
@@ -192,8 +192,8 @@ assert the floor holds. Wire into pre-release checks (manual).
 Coverage baseline adjustments require:
 
 1. A memo in `docs/audits/` documenting the rationale
-1. Update to both `.coverage-ratchet.json` and `pyproject.toml --cov-fail-under`
-1. Synchronized CLAUDE.md update (verified by `crackerjack check release-audit`)
+2. Update to both `.coverage-ratchet.json` and `pyproject.toml --cov-fail-under`
+3. Synchronized CLAUDE.md update (verified by `crackerjack check release-audit`)
 
 ## Verification: killer demo (2026-09-05)
 

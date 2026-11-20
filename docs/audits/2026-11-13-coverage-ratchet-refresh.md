@@ -98,14 +98,14 @@ Today's measurement is the one the ratchet now records.
 
 1. `pytest.ini` deleted; `pythonpath = ["."]` added to
    `[tool.pytest.ini_options]`.
-1. `.coverage-ratchet.json` refreshed from the measurement above:
+2. `.coverage-ratchet.json` refreshed from the measurement above:
    `baseline` and `current_minimum` are now `95.57730650715969`,
    `generated_at` is current, and `coverage_data_path` /
    `coverage_data_mtime` point at the `coverage.json` the floor was
    derived from.
-1. `pyproject.toml --cov-fail-under` raised from
+3. `pyproject.toml --cov-fail-under` raised from
    `86.42358417377812` to `95.57730650715969`. The gate is now live.
-1. `CLAUDE.md` coverage claims synchronised to the measurement:
+4. `CLAUDE.md` coverage claims synchronised to the measurement:
    the "must maintain" policy line now reads **≥96%** (the audit
    compares the claim against the floor and against the measured value
    with a 2.0pp tolerance), and the feature-summary line now reports

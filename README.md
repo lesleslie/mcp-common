@@ -43,11 +43,11 @@ Crackerjack is the standard quality-control and CI/CD gate for changes to this l
 **Design Principles:**
 
 1. **Oneiric-Native** - Direct Pydantic, Rich library, and standard patterns
-1. **Production-Ready** - Extracted from real production systems
-1. **Layered Configuration** - YAML files + environment variables with clear priority
-1. **Rich UI** - Professional console output with Rich panels
-1. **Type-safe** - Full type hints with strict MyPy checking
-1. **Well-Tested** - 90% coverage minimum
+2. **Production-Ready** - Extracted from real production systems
+3. **Layered Configuration** - YAML files + environment variables with clear priority
+4. **Rich UI** - Professional console output with Rich panels
+5. **Type-safe** - Full type hints with strict MyPy checking
+6. **Well-Tested** - 90% coverage minimum
 
 ______________________________________________________________________
 
@@ -363,9 +363,9 @@ python my_server.py status --json
 Settings are loaded from multiple sources (priority order):
 
 1. `settings/local.yaml` (gitignored, for development)
-1. `settings/{server-name}.yaml` (checked into repo)
-1. Environment variables `MCP_SERVER_*`
-1. Defaults in `MCPServerSettings`
+2. `settings/{server-name}.yaml` (checked into repo)
+3. Environment variables `MCP_SERVER_*`
+4. Defaults in `MCPServerSettings`
 
 Example `settings/my-server.yaml`:
 
@@ -553,12 +553,12 @@ See [`examples/`](./examples/) for a complete production-ready Weather MCP serve
 ### Key Patterns Demonstrated:
 
 1. **Oneiric Settings** - YAML + environment variable configuration with `.load()`
-1. **HTTP Adapter** - HTTPClientAdapter with connection pooling
-1. **Rich UI** - ServerPanels for startup/errors/status
-1. **Tool Organization** - Modular tool registration with FastMCP
-1. **Configuration Layering** - Multiple config sources with clear priority
-1. **Type Safety** - Full Pydantic validation throughout
-1. **Error Handling** - Graceful error display with ServerPanels
+2. **HTTP Adapter** - HTTPClientAdapter with connection pooling
+3. **Rich UI** - ServerPanels for startup/errors/status
+4. **Tool Organization** - Modular tool registration with FastMCP
+5. **Configuration Layering** - Multiple config sources with clear priority
+6. **Type Safety** - Full Pydantic validation throughout
+7. **Error Handling** - Graceful error display with ServerPanels
 
 ______________________________________________________________________
 
@@ -827,11 +827,11 @@ ______________________________________________________________________
 **Current Status:**
 
 1. ✅ Professional Rich UI in all components
-1. ✅ 90%+ test coverage maintained
-1. ✅ Zero production incidents
-1. ✅ Oneiric-native patterns throughout
-1. ✅ Standardized CLI lifecycle management
-1. ✅ Clean dependency tree (no framework lock-in)
+2. ✅ 90%+ test coverage maintained
+3. ✅ Zero production incidents
+4. ✅ Oneiric-native patterns throughout
+5. ✅ Standardized CLI lifecycle management
+6. ✅ Clean dependency tree (no framework lock-in)
 
 ______________________________________________________________________
 
@@ -846,11 +846,11 @@ ______________________________________________________________________
 Contributions are welcome! Please:
 
 1. Read [`examples/README.md`](./examples/README.md) for usage patterns
-1. Follow Oneiric patterns (see examples)
-1. Fork and create feature branch
-1. Add tests (coverage ≥90%)
-1. Ensure all quality checks pass (`ruff format && ruff check && mypy && pytest`)
-1. Submit pull request
+2. Follow Oneiric patterns (see examples)
+3. Fork and create feature branch
+4. Add tests (coverage ≥90%)
+5. Ensure all quality checks pass (`ruff format && ruff check && mypy && pytest`)
+6. Submit pull request
 
 ______________________________________________________________________
 

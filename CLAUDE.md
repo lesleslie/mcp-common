@@ -134,7 +134,7 @@ uv run pytest tests/test_performance_optimizations.py -v
        assert isinstance(result, str)
    ```
 
-1. **Concurrency Testing** - Verify thread-safety with async tests
+2. **Concurrency Testing** - Verify thread-safety with async tests
 
    ```python
    @pytest.mark.asyncio
@@ -146,7 +146,7 @@ uv run pytest tests/test_performance_optimizations.py -v
        assert all(r == results[0] for r in results)
    ```
 
-1. **Performance Testing** - Use pytest-benchmark for optimizations
+3. **Performance Testing** - Use pytest-benchmark for optimizations
 
    ```python
    @pytest.mark.benchmark(group="sanitization", min_rounds=100)
@@ -210,9 +210,9 @@ settings (`LLMSettings` / `ProviderConfig`), and the types — now ships from
 *published* crackerjack wheel imports `mcp_common.llm`, so:
 
 1. oneiric publishes the version carrying the moved code;
-1. crackerjack publishes a version that imports `oneiric.adapters.llm`;
-1. session-buddy and mahavishnu publish;
-1. **only then** does mcp-common publish.
+2. crackerjack publishes a version that imports `oneiric.adapters.llm`;
+3. session-buddy and mahavishnu publish;
+4. **only then** does mcp-common publish.
 
 Two consequences an operator will hit locally:
 
@@ -288,24 +288,24 @@ class MyAdapter:
 ### Key Principles
 
 1. **Direct instantiation** - No dependency injection required, use direct object creation
-1. **Standard Python logging** - Use `logging.getLogger(__name__)` for logging
-1. **Simple lifecycle** - Implement `initialize()` and `cleanup()` as needed
-1. **Type hints everywhere** - Full type coverage for clarity
-1. **Settings via constructor** - Pass settings directly during initialization
+2. **Standard Python logging** - Use `logging.getLogger(__name__)` for logging
+3. **Simple lifecycle** - Implement `initialize()` and `cleanup()` as needed
+4. **Type hints everywhere** - Full type coverage for clarity
+5. **Settings via constructor** - Pass settings directly during initialization
 
 ## Implementation Guidelines
 
 ### When Implementing a New Feature
 
 1. **Read relevant documentation** in `docs/` or `README.md` for the specific feature
-1. **Reference production code** in `../crackerjack`, `../session-buddy`, or `../fastblocks`
+2. **Reference production code** in `../crackerjack`, `../session-buddy`, or `../fastblocks`
    - For Rich UI: Study `crackerjack/ui/panels.py`
    - For configuration: Study `session-buddy` settings patterns
    - For HTTP clients: Study `examples/weather_server.py`
-1. **Implement with type safety** - Full type hints required
-1. **Write tests first** (TDD approach, target 90%+ coverage)
-1. **Use direct instantiation** - No dependency injection needed
-1. **Run quality checks** with `uv run pytest` and linting
+3. **Implement with type safety** - Full type hints required
+4. **Write tests first** (TDD approach, target 90%+ coverage)
+5. **Use direct instantiation** - No dependency injection needed
+6. **Run quality checks** with `uv run pytest` and linting
 
 **Development Cycle:**
 
@@ -447,14 +447,14 @@ The test suite includes three advanced testing approaches:
    - Tests invariants across thousands of examples
    - Located in: `tests/test_security_*.py`, `tests/test_health.py`
 
-1. **Concurrency Testing** (10 tests)
+2. **Concurrency Testing** (10 tests)
 
    - Verifies thread-safety with async/await
    - Tests 100+ concurrent operations
    - Validates no race conditions
    - Located in: `tests/test_concurrency.py`
 
-1. **Performance Testing** (7 tests)
+3. **Performance Testing** (7 tests)
 
    - Uses pytest-benchmark for measurements
    - Verifies optimization claims
@@ -503,14 +503,14 @@ uv run ruff format && uv run ruff check && uv run mypy mcp_common tests && uv ru
 ## Common Pitfalls to Avoid
 
 1. **Forgetting to call `.load()`** - Always use `MySettings.load("server-name")` not `MySettings()`
-1. **Missing cleanup** - Always cleanup resources in `finally` blocks (HTTP clients, etc.)
-1. **Not validating API keys** - Use `get_api_key()` or `get_api_key_secure()` for validation
-1. **Hardcoding paths** - Use Path expansion (`~` → home) via MCPBaseSettings
-1. **Creating new clients per request** - Use HTTPClientAdapter for connection pooling
-1. **Ignoring test coverage** - Must maintain ≥96% line coverage (enforced by CI ratchet at `.coverage-ratchet.json`). Exceptions require an audit memo in `docs/audits/`.
-1. **Skipping type hints** - Strict MyPy requires full type coverage
-1. **Missing docstrings** - All public APIs need Google-style docstrings
-1. **Not using ServerPanels** - Use Rich UI for professional console output
+2. **Missing cleanup** - Always cleanup resources in `finally` blocks (HTTP clients, etc.)
+3. **Not validating API keys** - Use `get_api_key()` or `get_api_key_secure()` for validation
+4. **Hardcoding paths** - Use Path expansion (`~` → home) via MCPBaseSettings
+5. **Creating new clients per request** - Use HTTPClientAdapter for connection pooling
+6. **Ignoring test coverage** - Must maintain ≥96% line coverage (enforced by CI ratchet at `.coverage-ratchet.json`). Exceptions require an audit memo in `docs/audits/`.
+7. **Skipping type hints** - Strict MyPy requires full type coverage
+8. **Missing docstrings** - All public APIs need Google-style docstrings
+9. **Not using ServerPanels** - Use Rich UI for professional console output
 
 ## Implemented Components
 
@@ -663,10 +663,10 @@ python -m crackerjack -a patch
 ```
 
 1. **Plan with crackerjack-architect**: Ensure proper architecture from the start
-1. **Implement with python-pro**: Follow modern Python patterns
-1. **Test comprehensively**: Use pytest-hypothesis-specialist for robust testing
-1. **Run quality checks**: `python -m crackerjack -t` before committing
-1. **Security review**: Use security-auditor for final validation
+2. **Implement with python-pro**: Follow modern Python patterns
+3. **Test comprehensively**: Use pytest-hypothesis-specialist for robust testing
+4. **Run quality checks**: `python -m crackerjack -t` before committing
+5. **Security review**: Use security-auditor for final validation
 
 - **Use crackerjack-architect agent proactively** for all significant code changes
 - **Never reduce test coverage** - the ratchet system only allows improvements, except via documented audit memo (see `docs/audits/2026-09-05-coverage-ratchet-memo.md` for the canonical example)
