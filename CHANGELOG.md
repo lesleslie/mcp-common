@@ -1,3 +1,11 @@
+## [0.37.1] - 2026-11-21
+
+### Changed
+
+- docs: Format this repository's markdown for the first time
+- Fix/mermaid-guard-required -> main
+- Fix/mermaid-jsdom-lockfile-pin -> main
+
 ## [0.37.0] - 2026-11-17
 
 ### Changed
