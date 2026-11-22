@@ -32,11 +32,6 @@ from typing import Any
 from pydantic import BaseModel, Field, StrictBool
 
 
-def _encode_set(v: Any) -> list[Any]:
-    """Encoder for set objects to convert them to sorted lists."""
-    return sorted(v) if isinstance(v, set) else list(v)
-
-
 class ToolResponse(BaseModel):
     """Standardized LLM-friendly tool response following the Dual-Use pattern.
 
@@ -88,10 +83,11 @@ class ToolResponse(BaseModel):
         description="Suggested follow-up actions for the agent to take next",
     )
 
+    # req: REQ-GREENBASE-005 — the deprecated Pydantic v2 ``json_encoders``
+    # key was removed. No field on this model is set-typed, so the encoder
+    # never applied; a field that must serialise a set should use a
+    # ``field_serializer``/``model_serializer`` instead.
     model_config = {
-        "json_encoders": {  # Proper Pydantic v2 syntax
-            set: _encode_set
-        },
         "json_schema_extra": {
             "examples": [
                 {
@@ -190,8 +186,6 @@ class ToolInput(BaseModel):
             "parameters": self.parameters,
             "example": self.example,
         }
-
-    model_config = {"json_encoders": {set: _encode_set}}
 
 
 __all__ = ["ToolInput", "ToolResponse"]
