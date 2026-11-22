@@ -10,8 +10,6 @@ from __future__ import annotations
 
 import importlib.util
 
-import pytest
-
 
 def test_fastmcp_version_meets_plan7_baseline() -> None:
     """FastMCP must be >=3.4.0 (Plan 7 floor).
@@ -139,38 +137,7 @@ class TestMcpCommonFastmcpReexports:
             raise AssertionError(msg)
 
 
-class TestMCPBaseSettingsDeprecationWarning:
-    """MCPBaseSettings is deprecated in favor of OneiricMCPConfig.
-    Subclass instantiation must still work for backward compatibility,
-    but it must emit a DeprecationWarning so consumers see the message
-    and migrate.
-    """
-
-    def test_subclass_emits_deprecation_warning(self) -> None:
-        from mcp_common.config import MCPBaseSettings
-
-        class _LegacySettings(MCPBaseSettings):
-            pass
-
-        with pytest.warns(DeprecationWarning, match="OneiricMCPConfig"):
-            _LegacySettings()
-
-    def test_direct_instantiation_emits_deprecation_warning(self) -> None:
-        from mcp_common.config import MCPBaseSettings
-
-        with pytest.warns(DeprecationWarning, match="OneiricMCPConfig"):
-            MCPBaseSettings()
-
-    def test_warning_message_is_actionable(self) -> None:
-        """The deprecation message must include a pointer to the
-        replacement path so consumers know what to import."""
-        from mcp_common.config import MCPBaseSettings
-
-        with pytest.warns(DeprecationWarning) as record:
-            MCPBaseSettings()
-
-        # Every emitted warning should mention the new path.
-        for warning in record:
-            assert "OneiricMCPConfig" in str(warning.message), (
-                f"Warning does not mention replacement: {warning.message!r}"
-            )
+# req: REQ-GREENBASE-004 — the MCPBaseSettings deprecation-warning tests
+# were removed together with the deprecation warning itself. This project
+# does not support deprecation, legacy support, or backward compatibility,
+# so there is no migration signal left to assert.
