@@ -6,9 +6,19 @@ import pytest
 from datetime import UTC, datetime, timedelta
 
 from mcp_common.websocket.auth import (
+    DEFAULT_TEST_SECRET,
     WebSocketAuthenticator,
     generate_test_token,
 )
+
+# req: REQ-GREENBASE-005 — PyJWT raises ``InsecureKeyLengthWarning`` for
+# HMAC keys shorter than the SHA256 digest size (32 bytes). The secrets
+# below are long enough to sign and verify without that warning; they are
+# deliberately distinct where a test needs a mismatch.
+TEST_SECRET = DEFAULT_TEST_SECRET
+SECRET_ONE = "test-secret-key-one-for-websocket-auth-tests"
+SECRET_TWO = "test-secret-key-two-for-websocket-auth-tests"
+CUSTOM_SECRET = "custom-secret-key-for-websocket-auth-tests"
 
 
 @pytest.mark.unit
@@ -17,7 +27,7 @@ class TestWebSocketAuthenticator:
 
     def test_create_token(self):
         """Test creating a JWT token."""
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
         token = auth.create_token({
             "user_id": "user123",
             "permissions": ["read", "write"]
@@ -30,7 +40,7 @@ class TestWebSocketAuthenticator:
 
     def test_verify_valid_token(self):
         """Test verifying a valid JWT token."""
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
         original_payload = {
             "user_id": "user123",
             "permissions": ["read", "write"]
@@ -47,15 +57,15 @@ class TestWebSocketAuthenticator:
 
     def test_verify_invalid_token(self):
         """Test that invalid tokens are rejected."""
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
 
         payload = auth.verify_token("invalid-token")
         assert payload is None
 
     def test_verify_token_with_wrong_secret(self):
         """Test that tokens signed with different secret are rejected."""
-        auth1 = WebSocketAuthenticator(secret="secret-one")
-        auth2 = WebSocketAuthenticator(secret="secret-two")
+        auth1 = WebSocketAuthenticator(secret=SECRET_ONE)
+        auth2 = WebSocketAuthenticator(secret=SECRET_TWO)
 
         token = auth1.create_token({"user_id": "user123"})
         payload = auth2.verify_token(token)
@@ -65,7 +75,7 @@ class TestWebSocketAuthenticator:
     def test_token_expiry(self):
         """Test that expired tokens are rejected."""
         auth = WebSocketAuthenticator(
-            secret="test-secret",
+            secret=TEST_SECRET,
             token_expiry=1  # 1 second expiry
         )
 
@@ -85,7 +95,7 @@ class TestWebSocketAuthenticator:
 
     def test_authenticate_connection_success(self):
         """Test authenticating a connection with valid token."""
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
         token = auth.create_token({
             "user_id": "user123",
             "permissions": ["read", "write"]
@@ -97,14 +107,14 @@ class TestWebSocketAuthenticator:
 
     def test_authenticate_connection_invalid_token(self):
         """Test authenticating a connection with invalid token."""
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
 
         payload = auth.authenticate_connection("invalid-token")
         assert payload is None
 
     def test_authenticate_connection_with_permissions(self):
         """Test authenticating with required permissions."""
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
         token = auth.create_token({
             "user_id": "user123",
             "permissions": ["read", "write", "admin"]
@@ -127,7 +137,7 @@ class TestWebSocketAuthenticator:
     def test_custom_algorithm(self):
         """Test creating authenticator with custom algorithm."""
         auth = WebSocketAuthenticator(
-            secret="test-secret",
+            secret=TEST_SECRET,
             algorithm="HS256"
         )
         assert auth.algorithm == "HS256"
@@ -144,8 +154,13 @@ class TestGenerateTestToken:
         assert isinstance(token, str)
         assert len(token) > 0
 
+        # The default secret must satisfy the HMAC minimum length PyJWT
+        # enforces for SHA256, otherwise signing raises
+        # ``InsecureKeyLengthWarning``.
+        assert len(DEFAULT_TEST_SECRET) >= 32
+
         # Verify it can be decoded with the default secret
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
         payload = auth.verify_token(token)
 
         assert payload is not None
@@ -159,7 +174,7 @@ class TestGenerateTestToken:
             permissions=["read", "write", "admin"]
         )
 
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
         payload = auth.verify_token(token)
 
         assert payload is not None
@@ -167,15 +182,15 @@ class TestGenerateTestToken:
 
     def test_generate_test_token_custom_secret(self):
         """Test generating a test token with custom secret."""
-        token = generate_test_token("user123", secret="custom-secret")
+        token = generate_test_token("user123", secret=CUSTOM_SECRET)
 
         # Should fail with default secret
-        auth1 = WebSocketAuthenticator(secret="test-secret")
+        auth1 = WebSocketAuthenticator(secret=TEST_SECRET)
         payload1 = auth1.verify_token(token)
         assert payload1 is None
 
         # Should succeed with custom secret
-        auth2 = WebSocketAuthenticator(secret="custom-secret")
+        auth2 = WebSocketAuthenticator(secret=CUSTOM_SECRET)
         payload2 = auth2.verify_token(token)
         assert payload2 is not None
 
@@ -186,7 +201,7 @@ class TestTokenClaims:
 
     def test_token_contains_standard_claims(self):
         """Test that tokens contain standard JWT claims."""
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
         token = auth.create_token({"user_id": "user123"})
 
         payload = auth.verify_token(token)
@@ -209,7 +224,7 @@ class TestTokenClaims:
     def test_token_expiry_time(self):
         """Test that token expiry is set correctly."""
         auth = WebSocketAuthenticator(
-            secret="test-secret",
+            secret=TEST_SECRET,
             token_expiry=3600  # 1 hour
         )
         before = datetime.now(UTC)
@@ -232,7 +247,7 @@ class TestAuthErrorHandling:
 
     def test_malformed_token(self):
         """Test handling of malformed tokens."""
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
 
         # Missing parts
         assert auth.verify_token("only.two") is None
@@ -243,7 +258,7 @@ class TestAuthErrorHandling:
 
     def test_token_with_invalid_signature(self):
         """Test that tokens with tampered signatures are rejected."""
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
         token = auth.create_token({"user_id": "user123"})
 
         # Tamper with token by changing signature
@@ -257,7 +272,7 @@ class TestAuthErrorHandling:
         """Test authenticate method when authenticator is not configured."""
         # This is handled in WebSocketServer class
         # Here we just verify authenticator's own error handling
-        auth = WebSocketAuthenticator(secret="test-secret")
+        auth = WebSocketAuthenticator(secret=TEST_SECRET)
 
         # Valid token
         token = auth.create_token({"user_id": "user123"})

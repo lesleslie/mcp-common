@@ -52,7 +52,9 @@ class TestWebSocketAuthJWTUnavailable:
     def test_verify_token_no_jwt(self):
         from mcp_common.websocket.auth import WebSocketAuthenticator
 
-        auth = WebSocketAuthenticator(secret="test-secret")
+        # req: REQ-GREENBASE-005 — the secret is at least 32 bytes so the
+        # HMAC key-length rule PyJWT enforces is never tripped.
+        auth = WebSocketAuthenticator(secret="test-secret-key-for-websocket-auth-tests")
 
         with patch("mcp_common.websocket.auth.JWT_AVAILABLE", False):
             result = auth.verify_token("some-token")

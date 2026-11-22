@@ -21,6 +21,12 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+# req: REQ-GREENBASE-005 — PyJWT refuses to sign or verify with an HMAC
+# key shorter than the SHA256 digest size (32 bytes) and raises
+# ``InsecureKeyLengthWarning``. The default test secret is therefore at
+# least 32 bytes long.
+DEFAULT_TEST_SECRET = "test-secret-key-for-websocket-auth-tests"
+
 
 class WebSocketAuthenticator:
     """Handles WebSocket connection authentication using JWT.
@@ -163,14 +169,14 @@ class WebSocketAuthenticator:
 def generate_test_token(
     user_id: str,
     permissions: list[str] | None = None,
-    secret: str = "test-secret",
+    secret: str = DEFAULT_TEST_SECRET,
 ) -> str:
     """Generate a test JWT token for development/testing.
 
     Args:
         user_id: User identifier
         permissions: List of permissions (default: ["read"])
-        secret: JWT secret (default: "test-secret")
+        secret: JWT secret (default: ``DEFAULT_TEST_SECRET``)
 
     Returns:
         JWT token string
