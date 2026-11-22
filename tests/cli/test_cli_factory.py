@@ -4,9 +4,14 @@ Covers all public functions, classes, and edge cases in MCPServerCLIFactory
 and ExitCode that were previously uncovered.
 """
 
+from __future__ import annotations
+
+import asyncio
 import json
 import os
+from collections.abc import Coroutine
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -20,6 +25,15 @@ from mcp_common.cli.health import (
 )
 from mcp_common.cli.security import write_pid_file
 from mcp_common.cli.settings import MCPServerSettings
+
+# req: REQ-GREENBASE-003 — capture the real ``asyncio.run`` before any
+# patching happens. ``mcp_common.cli.factory.asyncio`` IS the global
+# asyncio module, so patching ``asyncio.run`` there replaces it globally.
+# The patched runner must still await the coroutine it is handed; a bare
+# mock drops it and the coroutine is finalised un-awaited, which makes
+# Python emit "coroutine ... was never awaited" RuntimeWarnings and
+# PytestUnraisableExceptionWarning at teardown.
+_REAL_ASYNCIO_RUN = asyncio.run
 
 
 @pytest.fixture
@@ -128,8 +142,13 @@ class TestCreateServerCli:
             name="fake",
         )
 
-        with patch("mcp_common.cli.factory.asyncio.run"), \
-             patch("mcp_common.cli.factory.uvicorn.run"):
+        with (
+            patch(
+                "mcp_common.cli.factory.asyncio.run",
+                side_effect=_REAL_ASYNCIO_RUN,
+            ),
+            patch("mcp_common.cli.factory.uvicorn.run"),
+        ):
             factory.start_handler()
 
         assert "config" in instances
@@ -196,10 +215,11 @@ class TestCreateServerCli:
             if name == "_server_instance"
         )
 
-        def fake_run(awaitable: object) -> None:
-            # Clear the captured server instance after startup completes.
+        def fake_run(awaitable: Coroutine[Any, Any, Any]) -> None:
+            # Await the coroutine for real, then clear the captured server
+            # instance after startup completes.
+            _REAL_ASYNCIO_RUN(awaitable)
             server_cell.cell_contents = None
-            return None
 
         with patch("mcp_common.cli.factory.asyncio.run", side_effect=fake_run), patch(
             "mcp_common.cli.factory.uvicorn.run"
@@ -262,8 +282,13 @@ class TestCreateServerCli:
             name="fake",
         )
 
-        with patch("mcp_common.cli.factory.asyncio.run"), \
-             patch("mcp_common.cli.factory.uvicorn.run"):
+        with (
+            patch(
+                "mcp_common.cli.factory.asyncio.run",
+                side_effect=_REAL_ASYNCIO_RUN,
+            ),
+            patch("mcp_common.cli.factory.uvicorn.run"),
+        ):
             factory.start_handler()
 
         snapshot = factory.health_probe_handler()
@@ -300,8 +325,13 @@ class TestCreateServerCli:
             name="fake",
         )
 
-        with patch("mcp_common.cli.factory.asyncio.run"), \
-             patch("mcp_common.cli.factory.uvicorn.run"):
+        with (
+            patch(
+                "mcp_common.cli.factory.asyncio.run",
+                side_effect=_REAL_ASYNCIO_RUN,
+            ),
+            patch("mcp_common.cli.factory.uvicorn.run"),
+        ):
             factory.start_handler()
 
         snapshot = factory.health_probe_handler()
@@ -338,8 +368,13 @@ class TestCreateServerCli:
             name="fake",
         )
 
-        with patch("mcp_common.cli.factory.asyncio.run"), \
-             patch("mcp_common.cli.factory.uvicorn.run"):
+        with (
+            patch(
+                "mcp_common.cli.factory.asyncio.run",
+                side_effect=_REAL_ASYNCIO_RUN,
+            ),
+            patch("mcp_common.cli.factory.uvicorn.run"),
+        ):
             factory.start_handler()
 
         snapshot = factory.health_probe_handler()
@@ -399,17 +434,24 @@ class TestCreateServerCli:
             name="fake",
         )
 
-        with patch("mcp_common.cli.factory.asyncio.run"), \
-             patch("mcp_common.cli.factory.uvicorn.run"):
+        with (
+            patch(
+                "mcp_common.cli.factory.asyncio.run",
+                side_effect=_REAL_ASYNCIO_RUN,
+            ),
+            patch("mcp_common.cli.factory.uvicorn.run"),
+        ):
             factory.start_handler()
 
-        # asyncio.run is patched to be a no-op, so the shutdown coroutine
-        # is created but never awaited. Verify the stop_handler itself
-        # runs without error when _server_instance is not None.
-        with patch("mcp_common.cli.factory.asyncio.run") as run_mock:
+        # The patched asyncio.run still awaits the coroutine it is handed,
+        # so the shutdown lifecycle actually runs.
+        with patch(
+            "mcp_common.cli.factory.asyncio.run", side_effect=_REAL_ASYNCIO_RUN
+        ) as run_mock:
             factory.stop_handler(os.getpid())
             # asyncio.run was called with a coroutine
             assert run_mock.called
+            assert shutdown_called == [True]
 
     def test_stop_handler_without_server_noops(self) -> None:
         """stop_handler does nothing when no server instance exists."""
