@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
@@ -258,7 +259,14 @@ class TreeSitterParser:
         self._lock = asyncio.Lock()
 
     def _get_executor(self) -> ProcessPoolExecutor | ThreadPoolExecutor:
-        """Get or create process pool executor."""
+        """Get or create process pool executor.
+
+        Construction can fail outright in a sandboxed or constrained
+        environment, which is caught here. It can also succeed and then
+        fail to SPAWN a worker -- that failure only surfaces at the first
+        task, so the caller in :meth:`parse_file` catches it and falls
+        back to threads there.
+        """
         if self._executor is None:
             try:
                 self._executor = ProcessPoolExecutor(max_workers=self._max_workers)
@@ -349,13 +357,34 @@ class TreeSitterParser:
         # Parse in process pool (bypasses GIL)
         # Use module-level function to avoid pickling self
         loop = asyncio.get_event_loop()
-        result = await loop.run_in_executor(
-            self._get_executor(),
-            _parse_sync,
-            file_path,
-            content,
-            language,
-        )
+        try:
+            result = await loop.run_in_executor(
+                self._get_executor(),
+                _parse_sync,
+                file_path,
+                content,
+                language,
+            )
+        except BrokenProcessPool:
+            # The pool's construction succeeded but its WORKER could not
+            # be spawned -- a sandbox, a spawn policy, a re-exec of
+            # ``__main__``. The failure surfaces here, at the first
+            # task, not at construction, so the fallback in
+            # ``_get_executor`` never fires. Fall back to threads here,
+            # where it can.
+            broken = self._executor
+            self._executor = ThreadPoolExecutor(max_workers=self._max_workers)
+            if isinstance(broken, ProcessPoolExecutor):
+                # The pool's workers are already gone; release the
+                # management thread rather than leaving it dangling.
+                broken.shutdown(wait=False, cancel_futures=True)
+            result = await loop.run_in_executor(
+                self._executor,
+                _parse_sync,
+                file_path,
+                content,
+                language,
+            )
 
         # Cache result
         self._cache.set(content, result)

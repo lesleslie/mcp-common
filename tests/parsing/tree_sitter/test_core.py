@@ -7,6 +7,7 @@ Run with: pytest tests/parsing/tree_sitter/test_core.py -v
 from __future__ import annotations
 
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -83,6 +84,55 @@ class TestTreeSitterParser:
     def test_shutdown(self, parser: TreeSitterParser) -> None:
         # Should not raise
         parser.shutdown()
+
+
+class TestExecutorFallback:
+    """The thread fallback has to fire where the failure actually happens.
+
+    ``ProcessPoolExecutor`` construction succeeds in an environment where
+    spawning a worker cannot -- a sandbox, a spawn policy, a re-exec of
+    ``__main__``. The failure then surfaces at the first task as
+    ``BrokenProcessPool``, long after the constructor that the
+    ``except`` clause guards has returned. A fallback that only catches
+    construction errors never fires, and every parse in that environment
+    fails.
+    """
+
+    @pytest.fixture
+    def parser(self) -> TreeSitterParser:
+        return TreeSitterParser()
+
+    async def test_broken_process_pool_falls_back_to_threads(
+        self, parser: TreeSitterParser, tmp_path: Path
+    ) -> None:
+        """A pool that cannot spawn its worker must not lose the parse."""
+        from concurrent.futures import Future
+        from concurrent.futures.process import BrokenProcessPool
+
+        class _BrokenPool:
+            """A pool whose task fails the way a real broken pool's does."""
+
+            def submit(self, fn, *args, **kwargs):  # type: ignore[no-untyped-def]
+                future: Future = Future()
+                future.set_exception(
+                    BrokenProcessPool("worker could not be spawned")
+                )
+                return future
+
+            def shutdown(self, wait: bool = True, cancel_futures: bool = False):  # type: ignore[no-untyped-def]
+                return None
+
+        parser._executor = _BrokenPool()  # type: ignore[assignment]
+
+        src = tmp_path / "sample.py"
+        src.write_text("def f():\n    return 1\n")
+
+        result = await parser.parse_file(src)
+
+        # The parse came back rather than raising, and the parser now
+        # holds a thread pool.
+        assert result.file_path == str(src)
+        assert isinstance(parser._executor, ThreadPoolExecutor)
 
 
 class TestTreeSitterParserWithGrammar:
