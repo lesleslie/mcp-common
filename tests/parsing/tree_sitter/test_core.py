@@ -112,27 +112,42 @@ class TestExecutorFallback:
         class _BrokenPool:
             """A pool whose task fails the way a real broken pool's does."""
 
+            def __init__(self, error: BaseException) -> None:
+                self._error = error
+
             def submit(self, fn, *args, **kwargs):  # type: ignore[no-untyped-def]
                 future: Future = Future()
-                future.set_exception(
-                    BrokenProcessPool("worker could not be spawned")
-                )
+                future.set_exception(self._error)
                 return future
 
             def shutdown(self, wait: bool = True, cancel_futures: bool = False):  # type: ignore[no-untyped-def]
                 return None
 
-        parser._executor = _BrokenPool()  # type: ignore[assignment]
+        # Two ways the pool fails, and both must reach the fallback.
+        # Each case parses DIFFERENT content: the parser caches by
+        # content hash, so a repeat would be served from the cache and
+        # never reach the executor at all.
+        for index, error in enumerate(
+            (
+                BrokenProcessPool("worker could not be spawned"),
+                # A child that cannot chdir into the parent's working
+                # directory -- deleted underneath the process -- fails
+                # with a bare errno and no filename.
+                FileNotFoundError(2, "No such file or directory"),
+            )
+        ):
+            src = tmp_path / f"sample{index}.py"
+            src.write_text(f"def f{index}():\n    return {index}\n")
+            parser._executor = _BrokenPool(error)  # type: ignore[assignment]
 
-        src = tmp_path / "sample.py"
-        src.write_text("def f():\n    return 1\n")
+            result = await parser.parse_file(src)
 
-        result = await parser.parse_file(src)
-
-        # The parse came back rather than raising, and the parser now
-        # holds a thread pool.
-        assert result.file_path == str(src)
-        assert isinstance(parser._executor, ThreadPoolExecutor)
+            # The parse came back rather than raising, and the parser
+            # now holds a thread pool.
+            assert result.file_path == str(src)
+            assert isinstance(parser._executor, ThreadPoolExecutor), (
+                f"the pool failure did not fall back to threads: {error!r}"
+            )
 
 
 class TestTreeSitterParserWithGrammar:

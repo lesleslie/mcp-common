@@ -365,13 +365,26 @@ class TreeSitterParser:
                 content,
                 language,
             )
-        except BrokenProcessPool:
-            # The pool's construction succeeded but its WORKER could not
-            # be spawned -- a sandbox, a spawn policy, a re-exec of
+        except BrokenProcessPool, OSError:
+            # The pool could not do the job, for one of two reasons.
+            #
+            # Its construction succeeded but its WORKER could not be
+            # spawned -- a sandbox, a spawn policy, a re-exec of
             # ``__main__``. The failure surfaces here, at the first
             # task, not at construction, so the fallback in
-            # ``_get_executor`` never fires. Fall back to threads here,
-            # where it can.
+            # ``_get_executor`` never fires.
+            #
+            # Or the spawn itself failed: the child is forked with the
+            # parent's working directory and chdir's into it, so a
+            # working directory that has been deleted underneath the
+            # process makes the child fail with a bare
+            # ``FileNotFoundError(2, 'No such file or directory')`` --
+            # no filename, because the error comes from the child's
+            # exec, not from anything the parse touched.
+            #
+            # Both are the POOL's problem, not the parse's, and a thread
+            # pool has neither. Fall back here, where the failure is
+            # visible; the constructor's except clause cannot see it.
             broken = self._executor
             self._executor = ThreadPoolExecutor(max_workers=self._max_workers)
             if isinstance(broken, ProcessPoolExecutor):
