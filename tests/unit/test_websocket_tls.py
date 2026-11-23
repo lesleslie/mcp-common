@@ -290,6 +290,18 @@ class _FakeName:
 
 
 class _FakeCertificate:
+    """Model the certificate API the way ``cryptography`` actually exposes it.
+
+    ``cryptography`` 42+ returns a NAIVE datetime from the deprecated
+    ``not_valid_before``/``not_valid_after`` properties and an AWARE one
+    from ``not_valid_before_utc``/``not_valid_after_utc``. The product
+    reads the aware pair -- comparing the aware ``now`` with the naive
+    deprecated pair raised TypeError, and the handler swallowed it into
+    "Failed to validate certificate", so every certificate was reported
+    invalid. A double that models only the deprecated pair cannot
+    exercise that fix, so both are modelled here.
+    """
+
     def __init__(
         self,
         not_valid_before: datetime,
@@ -297,8 +309,18 @@ class _FakeCertificate:
     ) -> None:
         self.subject = _FakeName("subject")
         self.issuer = _FakeName("issuer")
-        self.not_valid_before = not_valid_before
-        self.not_valid_after = not_valid_after
+        self.not_valid_before_utc = not_valid_before
+        self.not_valid_after_utc = not_valid_after
+
+    @property
+    def not_valid_before(self) -> datetime:
+        """The deprecated property: naive UTC, as cryptography returns it."""
+        return self.not_valid_before_utc.replace(tzinfo=None)
+
+    @property
+    def not_valid_after(self) -> datetime:
+        """The deprecated property: naive UTC, as cryptography returns it."""
+        return self.not_valid_after_utc.replace(tzinfo=None)
 
 
 def test_validate_certificate_file_not_found(tmp_path: Path) -> None:
