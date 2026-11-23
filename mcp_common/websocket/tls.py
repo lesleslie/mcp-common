@@ -324,19 +324,29 @@ def validate_certificate(
         # Extract certificate info
         result["subject"] = cert.subject.rfc4514_string()
         result["issuer"] = cert.issuer.rfc4514_string()
-        result["not_valid_before"] = cert.not_valid_before.isoformat()
-        result["not_valid_after"] = cert.not_valid_after.isoformat()
+        # The ``_utc`` properties are the timezone-aware ones. The plain
+        # ``not_valid_before``/``not_valid_after`` return a NAIVE datetime
+        # and are deprecated in cryptography 42+ -- and comparing that
+        # naive value with an aware ``datetime.now(UTC)`` raises
+        # TypeError, which the handler below swallowed into "Failed to
+        # validate certificate", so every certificate was reported
+        # invalid. The aware properties make the comparison correct and
+        # remove the deprecation.
+        not_valid_before = cert.not_valid_before_utc
+        not_valid_after = cert.not_valid_after_utc
+        result["not_valid_before"] = not_valid_before.isoformat()
+        result["not_valid_after"] = not_valid_after.isoformat()
 
         # Check expiration
         now = datetime.now(UTC)
-        expiry = cert.not_valid_after.replace(tzinfo=None)
+        expiry = not_valid_after
 
-        if now > cert.not_valid_after:
+        if now > expiry:
             result["expired"] = True
             result["valid"] = False
             result["error"] = "Certificate has expired"
         elif check_expiry:
-            days_remaining = (expiry - now.replace(tzinfo=None)).days
+            days_remaining = (expiry - now).days
             result["days_remaining"] = days_remaining
 
             if days_remaining < min_days_remaining:
