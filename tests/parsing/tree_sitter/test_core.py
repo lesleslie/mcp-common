@@ -57,6 +57,7 @@ class TestTreeSitterParser:
         result = await parser.parse_file(Path("/nonexistent/file.py"))
 
         assert not result.success
+        assert result.error is not None
         assert "File not found" in result.error
 
     @pytest.mark.asyncio
@@ -115,12 +116,12 @@ class TestExecutorFallback:
             def __init__(self, error: BaseException) -> None:
                 self._error = error
 
-            def submit(self, fn, *args, **kwargs):  # type: ignore[no-untyped-def]
+            def submit(self, fn, *args, **kwargs):
                 future: Future = Future()
                 future.set_exception(self._error)
                 return future
 
-            def shutdown(self, wait: bool = True, cancel_futures: bool = False):  # type: ignore[no-untyped-def]
+            def shutdown(self, wait: bool = True, cancel_futures: bool = False):
                 return None
 
         # Two ways the pool fails, and both must reach the fallback.
@@ -138,7 +139,7 @@ class TestExecutorFallback:
         ):
             src = tmp_path / f"sample{index}.py"
             src.write_text(f"def f{index}():\n    return {index}\n")
-            parser._executor = _BrokenPool(error)  # type: ignore[assignment]
+            parser._executor = _BrokenPool(error)  # ty: ignore[invalid-assignment]
 
             result = await parser.parse_file(src)
 
