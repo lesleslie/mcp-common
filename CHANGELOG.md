@@ -1,3 +1,29 @@
+## [0.37.2] - 2026-11-29
+
+### Changed
+
+- docs: Refresh the regenerated plan index
+
+### Fixed
+
+- auth: Use a secret that meets PyJWT's HMAC key length floor
+- config: Remove the MCPBaseSettings deprecation warning
+- schemas: Drop the deprecated Pydantic json_encoders key
+- tests: Use ty's own suppression form in the tree-sitter fallback test
+- tls: Model the certificate double on the API cryptography actually has
+- tls: Validate certificates against the aware validity properties
+- tree-sitter: Fall back to threads where the pool actually breaks
+- tree-sitter: Fall back when worker spawn raises OSError
+
+### Testing
+
+- cli: Keep the patched asyncio.run from orphaning its coroutine
+
+### Internal
+
+- deps: Land the uv-lock hook's re-resolution
+- deps: Refresh the stale lock
+
 ## [0.37.1] - 2026-11-21
 
 ### Changed
