@@ -188,19 +188,22 @@ class FastMCPOpenTelemetryMiddleware(Middleware):
         still opens a span, carrying the client's string. Emitting that
         string would put unbounded, client-chosen text into ``selector``
         -- a column the receiver groups by and indexes -- and into the
-        span's name.
+        span's name. It would also let a client invent per-tool buckets
+        in the receiver's breakdown that no tool ever produced.
 
-        So the name is resolved against the server's own tools. The
-        value emitted is the tool's REGISTERED name, so it is always a
-        member of a set the server chose, and a name the server does
-        not serve collapses to one fixed word -- that is what keeps the
-        number of distinct values in the column bounded.
+        **The invariant: a client-supplied name is emitted only after it
+        has resolved to a tool the server actually serves.** Every other
+        path -- no name, a name that could never have been a tool's, no
+        server to ask, a server that cannot answer, a tool the server
+        does not serve -- collapses to one fixed word. So the set of
+        values the column can hold is the server's own tool list plus
+        that word, and nothing a client sends reaches a span unfiltered.
 
         The grammar check is the belt to that braces: it rejects a name
         that could never have been a tool's, so nothing a client sends
-        reaches the span unfiltered -- no newline to forge a log line
-        with, no quote, no path separator, and no length to fill a
-        column with.
+        reaches the span even on the paths that do not consult the
+        server -- no newline to forge a log line with, no quote, no path
+        separator, and no length to fill a column with.
         """
         raw = self._component_name(context)
         if not raw or not _CANONICAL_TOOL_NAME_RE.fullmatch(raw):
@@ -208,19 +211,19 @@ class FastMCPOpenTelemetryMiddleware(Middleware):
 
         server = self._server(context)
         if server is None:
-            # The server could not be consulted, so whether this name is
-            # one it serves is unknown. The raw name is kept: it has
-            # already passed the grammar, so it is bounded in length and
-            # carries nothing a client could use to forge a log line.
-            return raw
+            # There is no server to ask, so whether this name is one it
+            # serves is unknown. Fail closed: a name that has not been
+            # resolved has not been earned.
+            return _UNRESOLVED_TOOL_NAME
 
         try:
             tool = await server.get_tool(raw)
         except Exception:
             # The lookup is best-effort: a server that cannot answer
-            # must not take the call down with it.
+            # must not take the call down with it. It is not a licence
+            # to emit an unresolved name, so this fails closed too.
             logger.exception("mcp-telemetry-tool-lookup-failed name=%r", raw)
-            return raw
+            return _UNRESOLVED_TOOL_NAME
 
         if tool is None:
             # The server was consulted and does not serve this name, so

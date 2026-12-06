@@ -70,6 +70,53 @@ class _Status:
         self.description = description
 
 
+class _FakeTool:
+    """A registered tool, as the server's registry hands it back."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+
+class _FakeServer:
+    """The server a tool name is resolved against.
+
+    ``get_tool`` answers the way FastMCP's does: the tool when the
+    server serves that name, ``None`` when it does not.
+    """
+
+    def __init__(self, *names: str) -> None:
+        self._names = set(names)
+
+    async def get_tool(self, name: str) -> _FakeTool | None:
+        if name in self._names:
+            return _FakeTool(name)
+        return None
+
+
+class _FakeRequestContext:
+    """The request context that carries the server."""
+
+    def __init__(self, server: _FakeServer) -> None:
+        self.fastmcp = server
+
+
+def _serving(*names: str) -> _FakeRequestContext:
+    """A request context whose server serves these tools."""
+    return _FakeRequestContext(_FakeServer(*names))
+
+
+class _FailingServer:
+    """A server whose lookup cannot answer."""
+
+    async def get_tool(self, name: str) -> _FakeTool | None:
+        raise RuntimeError("the registry is unreachable")
+
+
+class _FailingRequestContext:
+    def __init__(self) -> None:
+        self.fastmcp = _FailingServer()
+
+
 @pytest.mark.asyncio
 async def test_fastmcp_middleware_emits_span(monkeypatch: pytest.MonkeyPatch) -> None:
     tracer = _Tracer()
@@ -86,6 +133,7 @@ async def test_fastmcp_middleware_emits_span(monkeypatch: pytest.MonkeyPatch) ->
         method="tools/call",
         type="request",
         message=SimpleNamespace(name="track_session_start"),
+        fastmcp_context=_serving("track_session_start"),
     )
 
     result = await middleware.on_message(context, lambda _ctx: _success_result())  # ty: ignore[invalid-argument-type]
@@ -110,6 +158,7 @@ async def test_fastmcp_middleware_records_error(monkeypatch: pytest.MonkeyPatch)
         method="tools/call",
         type="request",
         message=SimpleNamespace(name="broken"),
+        fastmcp_context=_serving("broken"),
     )
 
     with pytest.raises(RuntimeError, match="boom"):
@@ -341,6 +390,7 @@ async def test_fastmcp_middleware_error_without_optional_span_methods(
         method="tools/call",
         type="request",
         message=SimpleNamespace(name="broken"),
+        fastmcp_context=_serving("broken"),
     )
 
     with pytest.raises(RuntimeError, match="boom"):
@@ -555,6 +605,7 @@ async def test_a_tool_call_span_carries_the_task_class_and_selector(
         method="tools/call",
         type="request",
         message=SimpleNamespace(name="track_session_start"),
+        fastmcp_context=_serving("track_session_start"),
     )
 
     await middleware.on_message(context, lambda _ctx: _success_result())  # ty: ignore[invalid-argument-type]
@@ -587,6 +638,7 @@ async def test_a_raised_tool_call_carries_the_error_outcome(
         method="tools/call",
         type="request",
         message=SimpleNamespace(name="broken"),
+        fastmcp_context=_serving("broken"),
     )
 
     with pytest.raises(RuntimeError, match="boom"):
@@ -751,6 +803,70 @@ async def test_a_status_string_is_not_a_failure_signal(
     span = tracer.span
     assert isinstance(span, _Span)
     assert span.attributes["outcome"] == "success"
+
+
+@pytest.mark.asyncio
+async def test_a_name_the_server_cannot_confirm_is_not_emitted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without a server to ask, the name is not emitted.
+
+    A client-supplied name is emitted only after it has resolved to a
+    tool the server actually serves. Every other path collapses to one
+    word -- so the set of values the ``selector`` column can hold stays
+    bounded by the server's own tool list, and a client cannot invent
+    per-tool buckets in the receiver's breakdown that no tool produced.
+    """
+    tracer = _Tracer()
+    monkeypatch.setattr(
+        "mcp_common.server.telemetry.trace.get_tracer",
+        lambda _name: tracer,
+    )
+
+    middleware = FastMCPOpenTelemetryMiddleware(service_name="session-buddy")
+    context = SimpleNamespace(
+        method="tools/call",
+        type="request",
+        message=SimpleNamespace(name="track_session_start"),
+    )
+
+    await middleware.on_message(context, lambda _ctx: _success_result())  # ty: ignore[invalid-argument-type]
+
+    span = tracer.span
+    assert isinstance(span, _Span)
+    assert span.attributes["selector"] == "unknown"
+    assert span.attributes["mcp.tool.name"] == "unknown"
+
+
+@pytest.mark.asyncio
+async def test_a_server_that_cannot_answer_does_not_license_the_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A lookup that fails is not a licence to emit an unresolved name.
+
+    The lookup is best-effort -- a server that cannot answer must not
+    take the call down with it -- but the answer it produces when it
+    fails is "unknown", not the client's string.
+    """
+    tracer = _Tracer()
+    monkeypatch.setattr(
+        "mcp_common.server.telemetry.trace.get_tracer",
+        lambda _name: tracer,
+    )
+
+    middleware = FastMCPOpenTelemetryMiddleware(service_name="session-buddy")
+    context = SimpleNamespace(
+        method="tools/call",
+        type="request",
+        message=SimpleNamespace(name="track_session_start"),
+        fastmcp_context=_FailingRequestContext(),
+    )
+
+    await middleware.on_message(context, lambda _ctx: _success_result())  # ty: ignore[invalid-argument-type]
+
+    span = tracer.span
+    assert isinstance(span, _Span)
+    assert span.attributes["selector"] == "unknown"
 
 
 @pytest.mark.asyncio
