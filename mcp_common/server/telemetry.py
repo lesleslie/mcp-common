@@ -41,6 +41,26 @@ logger = logging.getLogger(__name__)
 type CallNext = Callable[[MiddlewareContext[Any]], Awaitable[Any]]
 
 
+def _tool_outcome(result: Any) -> str:
+    """Whether a tool call succeeded or failed.
+
+    FastMCP hands the middleware a ``ToolResult``, which carries
+    ``is_error``. The older ``error`` KEY is what a raw result dict
+    carries, and it is checked too, because a server that hands the
+    middleware a dict is a shape this has to answer for as well.
+
+    The case that matters most -- a tool that RAISES -- never reaches
+    here: the exception travels through the middleware's handler, which
+    records the failure on the span itself. See
+    :meth:`FastMCPOpenTelemetryMiddleware._set_outcome`.
+    """
+    if isinstance(result, dict):
+        return "error" if result.get("error") is not None else "success"
+    if getattr(result, "is_error", False):
+        return "error"
+    return "success"
+
+
 class FastMCPOpenTelemetryMiddleware(Middleware):
     """Emit OpenTelemetry spans for MCP messages handled by FastMCP.
 
@@ -97,6 +117,12 @@ class FastMCPOpenTelemetryMiddleware(Middleware):
                     and hasattr(span, "set_status")
                 ):
                     span.set_status(Status(StatusCode.ERROR, str(exc)))
+                # A tool that RAISES never reaches ``_annotate_result``:
+                # the exception travels through here instead. So the
+                # failing case is recorded here, or the span would carry
+                # no outcome at all -- and the outcome is exactly what
+                # the receiver's failure rate is computed from.
+                self._set_outcome(span, context, "error")
                 raise
 
     def _span_name(self, context: MiddlewareContext[Any]) -> str:
@@ -124,6 +150,13 @@ class FastMCPOpenTelemetryMiddleware(Middleware):
 
         if context.method == "tools/call":
             attributes["mcp.tool.name"] = component_name or "unknown"
+            # The tool-call triple the receiver reads: what kind of work
+            # this was, which tool did it, and how it went. Akosha's
+            # ``spans_substrate`` promotes exactly these three names into
+            # typed columns and indexes them together, so the names are a
+            # contract with the receiver, not a choice.
+            attributes["task_class"] = "mcp_tool_call"
+            attributes["selector"] = component_name or "unknown"
         elif context.method == "resources/read":
             resource_uri = getattr(context.message, "uri", None)
             if resource_uri is not None:
@@ -150,6 +183,25 @@ class FastMCPOpenTelemetryMiddleware(Middleware):
 
         if context.method == "tools/call" and not isinstance(result, dict):
             span.set_attribute("mcp.result.type", type(result).__name__)
+
+        if context.method == "tools/call":
+            self._set_outcome(span, context, _tool_outcome(result))
+
+    def _set_outcome(
+        self, span: Any, context: MiddlewareContext[Any], outcome: str
+    ) -> None:
+        """Record how a tool call went, on the middleware's own span.
+
+        The span is the middleware's own, not ``trace.get_current_span()``:
+        the launcher installs the global tracer provider before any
+        component builds, so a current-span lookup can land in the wrong
+        provider.
+        """
+        if context.method != "tools/call":
+            return
+        if not hasattr(span, "set_attribute"):
+            return
+        span.set_attribute("outcome", outcome)
 
     def _component_name(self, context: MiddlewareContext[Any]) -> str | None:
         message = context.message

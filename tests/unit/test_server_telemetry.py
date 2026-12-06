@@ -525,3 +525,126 @@ async def _prompt_result() -> dict[str, object]:
 
 async def _raise_value_error(_context: Any) -> None:
     raise ValueError("boom")
+
+
+# --------------------------------------------------------------------------
+# The tool-call triple: task_class, selector, outcome
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_tool_call_span_carries_the_task_class_and_selector(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The span names the work, the tool, and how it went.
+
+    Akosha's receiver promotes exactly these three attribute names into
+    typed columns and indexes them together, so the names are a contract
+    with the receiver: a span that arrives without them populates
+    nothing.
+    """
+    tracer = _Tracer()
+    monkeypatch.setattr(
+        "mcp_common.server.telemetry.trace.get_tracer",
+        lambda _name: tracer,
+    )
+
+    middleware = FastMCPOpenTelemetryMiddleware(service_name="session-buddy")
+    context = SimpleNamespace(
+        method="tools/call",
+        type="request",
+        message=SimpleNamespace(name="track_session_start"),
+    )
+
+    await middleware.on_message(context, lambda _ctx: _success_result())  # ty: ignore[invalid-argument-type]
+
+    span = tracer.span
+    assert isinstance(span, _Span)
+    attributes = span.attributes
+    assert attributes["task_class"] == "mcp_tool_call"
+    assert attributes["selector"] == "track_session_start"
+    assert attributes["outcome"] == "success"
+
+
+@pytest.mark.asyncio
+async def test_a_raised_tool_call_carries_the_error_outcome(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A tool that RAISES never reaches the result, so the outcome is set there.
+
+    Otherwise the failure is the one case with NO outcome at all, and the
+    receiver computes its failure rate from that column.
+    """
+    tracer = _Tracer()
+    monkeypatch.setattr(
+        "mcp_common.server.telemetry.trace.get_tracer",
+        lambda _name: tracer,
+    )
+
+    middleware = FastMCPOpenTelemetryMiddleware(service_name="session-buddy")
+    context = SimpleNamespace(
+        method="tools/call",
+        type="request",
+        message=SimpleNamespace(name="broken"),
+    )
+
+    with pytest.raises(RuntimeError, match="boom"):
+        await middleware.on_message(context, _raise_runtime_error)  # ty: ignore[invalid-argument-type]
+
+    span = tracer.span
+    assert isinstance(span, _Span)
+    assert span.attributes["outcome"] == "error"
+    assert span.attributes["task_class"] == "mcp_tool_call"
+    assert span.attributes["selector"] == "broken"
+
+
+def test_an_error_result_carries_the_error_outcome() -> None:
+    """FastMCP spells the failure ``is_error``; a raw dict spells it ``error``."""
+    middleware = FastMCPOpenTelemetryMiddleware(service_name="session-buddy")
+    context = SimpleNamespace(
+        method="tools/call",
+        type="request",
+        message=SimpleNamespace(name="tool_name"),
+    )
+
+    class _ErrorResult:
+        is_error = True
+
+    span = _Span()
+    middleware._annotate_result(span, context, _ErrorResult())  # ty: ignore[invalid-argument-type]
+    assert span.attributes["outcome"] == "error"
+
+    span = _Span()
+    middleware._annotate_result(span, context, {"error": "failed"})  # ty: ignore[invalid-argument-type]
+    assert span.attributes["outcome"] == "error"
+
+    span = _Span()
+    middleware._annotate_result(span, context, {"status": "ok"})  # ty: ignore[invalid-argument-type]
+    assert span.attributes["outcome"] == "success"
+
+
+@pytest.mark.asyncio
+async def test_a_non_tool_call_span_carries_no_task_class(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a tool call is a tool call."""
+    tracer = _Tracer()
+    monkeypatch.setattr(
+        "mcp_common.server.telemetry.trace.get_tracer",
+        lambda _name: tracer,
+    )
+
+    middleware = FastMCPOpenTelemetryMiddleware(service_name="session-buddy")
+    context = SimpleNamespace(
+        method="resources/read",
+        type="request",
+        message=SimpleNamespace(),
+    )
+
+    await middleware.on_message(context, lambda _ctx: _resource_result())  # ty: ignore[invalid-argument-type]
+
+    span = tracer.span
+    assert isinstance(span, _Span)
+    assert "task_class" not in span.attributes
+    assert "selector" not in span.attributes
+    assert "outcome" not in span.attributes
