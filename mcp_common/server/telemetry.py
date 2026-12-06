@@ -8,6 +8,7 @@ MCP requests so servers can share one tracing pattern across repositories.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
@@ -40,25 +41,65 @@ logger = logging.getLogger(__name__)
 
 type CallNext = Callable[[MiddlewareContext[Any]], Awaitable[Any]]
 
+#: The MCP specification's tool-name grammar (SEP-986). A name that does
+#: not match it was never the name of a tool a server serves, so it is
+#: client-supplied text rather than an identifier.
+_CANONICAL_TOOL_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+
+#: The one word emitted for a call that names no tool the server serves.
+#: Fixed, so the set of values the ``selector`` column can hold is the
+#: server's own tool list plus this one -- not whatever a client asked
+#: for.
+_UNRESOLVED_TOOL_NAME = "unknown"
+
+#: What a bare error flag reads as. The flag carries no detail, and
+#: ``str(True)`` on the span would read as if the tool had returned the
+#: word "True".
+_ERROR_FLAG = "tool reported an error"
+
+
+def _result_error(result: Any) -> object | None:
+    """The result's error signal, in whichever spelling it carries.
+
+    ONE reader, so the outcome and the recorded result attributes can
+    never disagree about whether a call failed. The spellings are the
+    MCP error flag in its three forms: ``is_error`` on FastMCP's
+    ``ToolResult``, ``isError`` on the wire form, and ``error`` on the
+    older dict form.
+
+    ``None`` means "no error signal", which is not the same as
+    ``False``: the flag is absent, not set to false.
+    """
+    if isinstance(result, dict):
+        error = result.get("error")
+        if error is not None:
+            return error
+        if result.get("isError"):
+            return _ERROR_FLAG
+        return None
+    if getattr(result, "is_error", False):
+        return _ERROR_FLAG
+    return None
+
 
 def _tool_outcome(result: Any) -> str:
     """Whether a tool call succeeded or failed.
 
-    FastMCP hands the middleware a ``ToolResult``, which carries
-    ``is_error``. The older ``error`` KEY is what a raw result dict
-    carries, and it is checked too, because a server that hands the
-    middleware a dict is a shape this has to answer for as well.
+    The failure signal is the MCP error flag, read by
+    :func:`_result_error`.
+
+    A ``status`` string is NOT a failure signal. It is the server's own
+    payload vocabulary: this fleet returns ``"healthy"``, ``"completed"``,
+    ``"running"`` and ``"PASS"`` as ordinary successful values, so
+    reading it as a verdict would turn every health check into a
+    recorded failure.
 
     The case that matters most -- a tool that RAISES -- never reaches
     here: the exception travels through the middleware's handler, which
     records the failure on the span itself. See
     :meth:`FastMCPOpenTelemetryMiddleware._set_outcome`.
     """
-    if isinstance(result, dict):
-        return "error" if result.get("error") is not None else "success"
-    if getattr(result, "is_error", False):
-        return "error"
-    return "success"
+    return "error" if _result_error(result) is not None else "success"
 
 
 class FastMCPOpenTelemetryMiddleware(Middleware):
@@ -98,8 +139,13 @@ class FastMCPOpenTelemetryMiddleware(Middleware):
         if self._tracer is None:
             return await call_next(context)
 
-        span_name = self._span_name(context)
-        attributes = self._span_attributes(context)
+        tool_name = (
+            await self._canonical_tool_name(context)
+            if context.method == "tools/call"
+            else None
+        )
+        span_name = self._span_name(context, tool_name)
+        attributes = self._span_attributes(context, tool_name)
 
         with self._tracer.start_as_current_span(
             span_name, attributes=attributes
@@ -124,17 +170,93 @@ class FastMCPOpenTelemetryMiddleware(Middleware):
                 # the receiver's failure rate is computed from.
                 self._set_outcome(span, context, "error")
                 raise
+            except BaseException:
+                # A cancellation is a BaseException, not an Exception: it
+                # never reaches ``_annotate_result`` either. An
+                # outcome-less row is dropped from the receiver's scored
+                # population -- its summary counts only ``success`` and
+                # ``error`` -- so a cancelled call would leave the
+                # failure rate quietly excluding it.
+                self._set_outcome(span, context, "error")
+                raise
 
-    def _span_name(self, context: MiddlewareContext[Any]) -> str:
+    async def _canonical_tool_name(self, context: MiddlewareContext[Any]) -> str:
+        """The registered tool this call names, or a fixed placeholder.
+
+        The name in a ``tools/call`` request is supplied by the client
+        and never validated: a call for a tool the server does not serve
+        still opens a span, carrying the client's string. Emitting that
+        string would put unbounded, client-chosen text into ``selector``
+        -- a column the receiver groups by and indexes -- and into the
+        span's name.
+
+        So the name is resolved against the server's own tools. The
+        value emitted is the tool's REGISTERED name, so it is always a
+        member of a set the server chose, and a name the server does
+        not serve collapses to one fixed word -- that is what keeps the
+        number of distinct values in the column bounded.
+
+        The grammar check is the belt to that braces: it rejects a name
+        that could never have been a tool's, so nothing a client sends
+        reaches the span unfiltered -- no newline to forge a log line
+        with, no quote, no path separator, and no length to fill a
+        column with.
+        """
+        raw = self._component_name(context)
+        if not raw or not _CANONICAL_TOOL_NAME_RE.fullmatch(raw):
+            return _UNRESOLVED_TOOL_NAME
+
+        server = self._server(context)
+        if server is None:
+            # The server could not be consulted, so whether this name is
+            # one it serves is unknown. The raw name is kept: it has
+            # already passed the grammar, so it is bounded in length and
+            # carries nothing a client could use to forge a log line.
+            return raw
+
+        try:
+            tool = await server.get_tool(raw)
+        except Exception:
+            # The lookup is best-effort: a server that cannot answer
+            # must not take the call down with it.
+            logger.exception("mcp-telemetry-tool-lookup-failed name=%r", raw)
+            return raw
+
+        if tool is None:
+            # The server was consulted and does not serve this name, so
+            # it names no tool at all.
+            return _UNRESOLVED_TOOL_NAME
+
+        name = getattr(tool, "name", None)
+        if not isinstance(name, str) or not _CANONICAL_TOOL_NAME_RE.fullmatch(name):
+            return _UNRESOLVED_TOOL_NAME
+        return name
+
+    def _server(self, context: MiddlewareContext[Any]) -> Any | None:
+        """The FastMCP server, when the request context carries one."""
+        fastmcp_context = getattr(context, "fastmcp_context", None)
+        if fastmcp_context is None:
+            return None
+        try:
+            return fastmcp_context.fastmcp
+        except Exception:  # noqa: BLE001 — a dead server must not take the call down
+            # ``Context.fastmcp`` raises once the server is gone.
+            return None
+
+    def _span_name(
+        self, context: MiddlewareContext[Any], tool_name: str | None = None
+    ) -> str:
         method = context.method or "message"
-        component_name = self._component_name(context)
+        component_name = tool_name or self._component_name(context)
         normalized_method = method.replace("/", ".")
 
         if component_name:
             return f"mcp.{normalized_method}.{component_name}"
         return f"mcp.{normalized_method}"
 
-    def _span_attributes(self, context: MiddlewareContext[Any]) -> dict[str, Any]:
+    def _span_attributes(
+        self, context: MiddlewareContext[Any], tool_name: str | None = None
+    ) -> dict[str, Any]:
         attributes: dict[str, Any] = {
             "rpc.system": "mcp",
             "rpc.method": context.method or "unknown",
@@ -144,19 +266,20 @@ class FastMCPOpenTelemetryMiddleware(Middleware):
             "mcp.message.type": context.type,
         }
 
-        component_name = self._component_name(context)
+        component_name = tool_name or self._component_name(context)
         if component_name:
             attributes["mcp.component.name"] = component_name
 
         if context.method == "tools/call":
-            attributes["mcp.tool.name"] = component_name or "unknown"
+            resolved = tool_name or _UNRESOLVED_TOOL_NAME
+            attributes["mcp.tool.name"] = resolved
             # The tool-call triple the receiver reads: what kind of work
             # this was, which tool did it, and how it went. Akosha's
             # ``spans_substrate`` promotes exactly these three names into
             # typed columns and indexes them together, so the names are a
             # contract with the receiver, not a choice.
             attributes["task_class"] = "mcp_tool_call"
-            attributes["selector"] = component_name or "unknown"
+            attributes["selector"] = resolved
         elif context.method == "resources/read":
             resource_uri = getattr(context.message, "uri", None)
             if resource_uri is not None:
@@ -177,9 +300,9 @@ class FastMCPOpenTelemetryMiddleware(Middleware):
             if isinstance(status, str):
                 span.set_attribute("mcp.result.status", status)
 
-            error = result.get("error")
-            if error is not None:
-                span.set_attribute("mcp.result.error", str(error))
+        error = _result_error(result)
+        if error is not None:
+            span.set_attribute("mcp.result.error", str(error))
 
         if context.method == "tools/call" and not isinstance(result, dict):
             span.set_attribute("mcp.result.type", type(result).__name__)

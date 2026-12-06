@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any
 
@@ -648,3 +649,141 @@ async def test_a_non_tool_call_span_carries_no_task_class(
     assert "task_class" not in span.attributes
     assert "selector" not in span.attributes
     assert "outcome" not in span.attributes
+
+
+async def _raise_cancelled_error(_context: Any) -> None:
+    raise asyncio.CancelledError()
+
+
+async def _dict_result(payload: dict[str, object]) -> dict[str, object]:
+    return payload
+
+
+@pytest.mark.asyncio
+async def test_a_cancelled_tool_call_carries_the_error_outcome(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cancellation still has to carry an outcome.
+
+    A cancellation is a ``BaseException``, so it does not reach
+    ``except Exception`` -- and it never reaches the result either, so
+    the span would carry no outcome at all. The receiver's summary
+    counts only ``success`` and ``error``, so an outcome-less row
+    leaves the failure rate's denominator without saying so.
+    """
+    tracer = _Tracer()
+    monkeypatch.setattr(
+        "mcp_common.server.telemetry.trace.get_tracer",
+        lambda _name: tracer,
+    )
+
+    middleware = FastMCPOpenTelemetryMiddleware(service_name="session-buddy")
+    context = SimpleNamespace(
+        method="tools/call",
+        type="request",
+        message=SimpleNamespace(name="slow"),
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        await middleware.on_message(context, _raise_cancelled_error)  # ty: ignore[invalid-argument-type]
+
+    span = tracer.span
+    assert isinstance(span, _Span)
+    assert span.attributes["outcome"] == "error"
+
+
+@pytest.mark.asyncio
+async def test_a_dict_result_carrying_is_error_is_a_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``isError`` is the MCP wire spelling of the error flag.
+
+    It was the one failure signal the outcome reader did not honour, so
+    a result carrying it was recorded as a success -- and the receiver
+    computes its failure rate from that column.
+    """
+    tracer = _Tracer()
+    monkeypatch.setattr(
+        "mcp_common.server.telemetry.trace.get_tracer",
+        lambda _name: tracer,
+    )
+
+    middleware = FastMCPOpenTelemetryMiddleware(service_name="session-buddy")
+    context = SimpleNamespace(
+        method="tools/call",
+        type="request",
+        message=SimpleNamespace(name="track_session_start"),
+    )
+
+    await middleware.on_message(context, lambda _ctx: _dict_result({"isError": True}))  # ty: ignore[invalid-argument-type]
+
+    span = tracer.span
+    assert isinstance(span, _Span)
+    assert span.attributes["outcome"] == "error"
+
+
+@pytest.mark.asyncio
+async def test_a_status_string_is_not_a_failure_signal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``status`` is the server's payload vocabulary, not a verdict.
+
+    This fleet returns ``"healthy"``, ``"completed"``, ``"running"`` and
+    ``"PASS"`` as ordinary successful values, so reading a status
+    string as a failure signal would record every health check as a
+    failure. The failure signal is the MCP error flag.
+    """
+    tracer = _Tracer()
+    monkeypatch.setattr(
+        "mcp_common.server.telemetry.trace.get_tracer",
+        lambda _name: tracer,
+    )
+
+    middleware = FastMCPOpenTelemetryMiddleware(service_name="session-buddy")
+    context = SimpleNamespace(
+        method="tools/call",
+        type="request",
+        message=SimpleNamespace(name="track_session_start"),
+    )
+
+    await middleware.on_message(context, lambda _ctx: _dict_result({"status": "healthy"}))  # ty: ignore[invalid-argument-type]
+
+    span = tracer.span
+    assert isinstance(span, _Span)
+    assert span.attributes["outcome"] == "success"
+
+
+@pytest.mark.asyncio
+async def test_a_tool_name_that_could_never_be_a_name_collapses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A name carrying a newline, a quote or a path separator collapses.
+
+    The grammar is the belt to the registry lookup's braces: it rejects
+    anything that could never have been a tool's name, so none of it
+    reaches a span even when the server cannot be consulted.
+    """
+    tracer = _Tracer()
+    monkeypatch.setattr(
+        "mcp_common.server.telemetry.trace.get_tracer",
+        lambda _name: tracer,
+    )
+
+    middleware = FastMCPOpenTelemetryMiddleware(service_name="session-buddy")
+
+    for hostile in ("a\nb", "../../etc/passwd", 'a"; DROP TABLE t; --', "x" * 10_000):
+        context = SimpleNamespace(
+            method="tools/call",
+            type="request",
+            message=SimpleNamespace(name=hostile),
+        )
+
+        await middleware.on_message(context, lambda _ctx: _success_result())  # ty: ignore[invalid-argument-type]
+
+        span = tracer.span
+        assert isinstance(span, _Span)
+        assert span.attributes["selector"] == "unknown"
+        rendered = tracer.calls[0][0] + " " + " ".join(
+            str(value) for value in span.attributes.values()
+        )
+        assert hostile not in rendered
