@@ -1,3 +1,15 @@
+## [0.37.3] - 2026-12-07
+
+### Changed
+
+- Fix/tool-call-span-enrichment -> main
+- Fix/tool-call-span-fail-closed -> main
+- Fix/tool-call-span-hardening -> main
+
+### Fixed
+
+- Drop the cbo.enabled key pyscn no longer reads
+
 ## [0.37.2] - 2026-11-29
 
 ### Changed
